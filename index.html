@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tahfizh Tracker Mudawamah + Muraja'ah QPC1</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d9488">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-arabic { font-family: 'Amiri', serif; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .dome-shape { border-bottom-left-radius: 2rem; border-bottom-right-radius: 2rem; }
+
+    .phone-shell {
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #f8fafc;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+    }
+
+    .mushaf-frame {
+      background: #fdfaf2;
+      border: 2.5px solid #c59b27;
+      box-shadow:
+        inset 0 0 0 1.5px #0f766e,
+        inset 0 0 0 4.5px #fdfaf2,
+        inset 0 0 0 5.5px #c59b27;
+      border-radius: 1rem;
+    }
+    .surah-cartouche {
+      background: linear-gradient(90deg, rgba(15, 118, 110, 0.12), rgba(197, 155, 39, 0.22), rgba(15, 118, 110, 0.12));
+      border: 1.5px solid #c59b27;
+      border-radius: 999px;
+      padding: 0.12rem 0.75rem;
+      text-align: center;
+      margin: 0.2rem 0;
+    }
+    .basmallah-row {
+      text-align: center;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0f766e;
+      margin: 0.1rem 0 0.2rem;
+    }
+    .mushaf-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 0.12rem;
+      line-height: 1.85;
+      padding: 0.08rem 0;
+      border-bottom: 1px dashed rgba(197, 155, 39, 0.2);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .mushaf-line::-webkit-scrollbar { display: none; }
+    .mushaf-line.center-line {
+      justify-content: center;
+      gap: 0.35rem;
+    }
+    .word-chip {
+      display: inline-block;
+      padding: 0 1.5px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 1.18rem;
+      transition: background-color 0.15s ease;
+    }
+    .word-chip:hover { background: rgba(197, 155, 39, 0.2); }
+    .word-chip.cursor-active { outline: 1.5px dashed #0d9488; outline-offset: 1px; }
+    .word-chip.hidden-word {
+      color: transparent;
+      background: rgba(197, 155, 39, 0.15);
+      border: 1px dashed rgba(197, 155, 39, 0.45);
+    }
+    .word-chip.peeking {
+      color: #b45309 !important;
+      background: rgba(245, 158, 11, 0.2) !important;
+    }
+    .word-chip.revealed-flash { background: rgba(13, 148, 136, 0.18); }
+  </style>
+</head>
+<body class="bg-slate-200/70 text-slate-800 antialiased select-none">
+
+  <div class="phone-shell relative">
+    <!-- TOAST -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 opacity-0 pointer-events-none max-w-xs w-full px-4">
+      <div id="toast-box" class="bg-teal-600 text-white text-xs font-semibold py-2.5 px-4 rounded-2xl shadow-xl text-center">
+        <span id="toast-msg">Notifikasi</span>
+      </div>
+    </div>
+
+    <!-- AUTH SCREEN -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-teal-700 to-teal-900">
+      <div class="w-full bg-white p-6 rounded-[2rem] shadow-2xl space-y-4">
+        <div class="text-center space-y-1">
+          <div class="w-12 h-12 bg-teal-50 text-teal-600 rounded-2xl flex items-center justify-center mx-auto border border-teal-100 text-xl">📖</div>
+          <h1 class="text-lg font-extrabold text-slate-800">Tahfizh Tracker Mudawamah</h1>
+          <p class="text-[11px] text-slate-500">Terintegrasi Muraja'ah AI (Anti-Cheating)</p>
+        </div>
+        <div class="flex bg-slate-100 p-1 rounded-2xl text-xs font-semibold">
+          <button id="btn-tab-login" onclick="toggleAuthMode('login')" class="flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm">Masuk Akun</button>
+          <button id="btn-tab-register" onclick="toggleAuthMode('register')" class="flex-1 py-2 rounded-xl text-slate-500">Daftar Baru</button>
+        </div>
+        <div class="space-y-2.5">
+          <div id="group-name" class="hidden">
+            <label class="text-[11px] text-slate-600 block mb-1 font-medium">Nama Lengkap Santri</label>
+            <input id="input-name" type="text" placeholder="Contoh: Muhammad Fatih" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-600 block mb-1 font-medium">Alamat Email</label>
+            <input id="input-email" type="email" placeholder="nama@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-600 block mb-1 font-medium">Kata Sandi</label>
+            <input id="input-password" type="password" placeholder="Minimal 6 karakter" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          </div>
+          <button id="btn-auth-submit" onclick="handleAuthSubmit()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg">
+            <span id="btn-auth-text">Masuk Sekarang</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div id="main-dashboard" class="hidden pb-24">
+      <header id="app-profile-header" class="hidden bg-gradient-to-r from-teal-700 to-teal-800 text-white pt-4 pb-7 px-4 dome-shape shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h2 id="header-user-name" class="font-extrabold text-sm leading-tight">Nama Santri</h2>
+              <span id="header-role-badge" class="hidden text-[9px] bg-teal-500/40 border border-teal-300/40 text-teal-100 font-bold px-2 py-0.5 rounded-full">ADMIN</span>
+            </div>
+            <p id="header-user-email" class="text-[10px] text-teal-100/80 font-mono">user@gmail.com</p>
+          </div>
+          <button onclick="handleLogout()" class="text-[10px] bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl font-bold">Keluar</button>
+        </div>
+      </header>
+
+      <main class="px-3 pt-3 space-y-3">
+
+        <!-- TAB 1: MURAJA'AH AI (TERINTEGRASI LANGSUNG KE SUPABASE) -->
+        <section id="tab-murajaah" class="tab-content space-y-2.5">
+          <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+              <button type="button" onclick="setSessionPillar('Ziyadah')" data-spillar="Ziyadah" class="spillar-btn py-1.5 rounded-xl bg-teal-600 text-white">Ziyadah</button>
+              <button type="button" onclick="setSessionPillar('Ulang 7 Hari')" data-spillar="Ulang 7 Hari" class="spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600">Ulang 7 Hari</button>
+              <button type="button" onclick="setSessionPillar('Mutqin')" data-spillar="Mutqin" class="spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600">Mutqin</button>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <select id="surah-select" onchange="loadQPC2PageFromSurahSelect(this)" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 font-bold text-[11px]"></select>
+              <button type="button" onclick="loadQPC2Page(currentPage - 1)" class="px-2 py-1.5 rounded-xl bg-slate-100 font-bold">◀</button>
+              <input id="page-input" type="number" min="1" max="604" value="1" class="w-11 bg-slate-50 border border-slate-200 rounded-xl py-1.5 text-center font-bold text-[11px]">
+              <button type="button" onclick="loadQPC2Page(document.getElementById('page-input').value)" class="px-2 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[10px]">Go</button>
+              <button type="button" onclick="loadQPC2Page(currentPage + 1)" class="px-2 py-1.5 rounded-xl bg-slate-100 font-bold">▶</button>
+            </div>
+            <div class="flex items-center justify-between text-[10px]">
+              <!-- Toggle Reverse Karaoke diganti simbol mata -->
+              <button type="button" id="btn-rk" onclick="toggleReverseKaraoke()" title="Sembunyikan / Tampilkan ayat" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center">
+                <svg id="icon-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                <svg id="icon-eye-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+              </button>
+              <div class="flex items-center gap-2 font-mono font-bold text-slate-600">
+                <span id="m-repeat">Putaran: 1x</span>
+                <span id="m-mistake" class="text-rose-600">Salah: 0</span>
+                <span id="m-peek" class="text-amber-600">Intip: 0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mushaf Frame Compact -->
+          <div class="mushaf-frame px-2.5 py-3 space-y-1">
+            <div class="flex items-center justify-between text-[9px] font-bold text-slate-500 pb-1 border-b border-amber-300/40">
+              <span id="meta-surah">QPC1 Uthmani</span>
+              <span id="progress-label" class="font-mono">0 / 0 kata</span>
+              <span id="meta-page">Hal. 1 / 604</span>
+            </div>
+            <div id="mushaf-lines" class="font-arabic space-y-0.5 py-0.5" dir="rtl"></div>
+          </div>
+
+          <!-- Panel Aksi Muraja'ah & Anti-Cheating Sync -->
+          <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-bold text-slate-500">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
+              <span id="stt-status" class="font-bold text-slate-400">Mic OFF</span>
+            </div>
+            <!-- Monitor suara read-only (tidak bisa diketik manual, auto-clear) -->
+            <div id="voice-monitor" class="w-full min-h-[34px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
+              <span id="sim-input-display" class="text-slate-400 text-[11px] font-sans" dir="ltr">Monitor suara (otomatis)...</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 pt-1">
+              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-bold py-2 rounded-xl text-[11px]">🎙️ Mic</button>
+              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[11px]">👁️ Intip</button>
+              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[11px]">✓ Buka</button>
+              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[11px]">↻ Ulangi</button>
+            </div>
+            <p class="text-[9px] text-slate-400 text-center">Setoran tersimpan otomatis ke Cloud saat Mic mati.</p>
+
+            <!-- Status kelayakan Mutqin (minimal 7 hari & Hijau) -->
+            <div id="mutqin-eligibility-banner" class="hidden rounded-xl px-2.5 py-2 text-[10px] font-semibold"></div>
+
+            <!-- Panel Catatan Khusus Ulang 7 Hari & Mutqin (UPDATE ke setoran terakhir) -->
+            <div id="pillar-notes-panel" class="hidden pt-2 border-t border-slate-100 space-y-2">
+              <div class="flex items-center justify-between">
+                <label id="pillar-notes-label" class="text-[10px] font-bold text-slate-700">Catatan Evaluasi</label>
+                <button type="button" onclick="addMistakeRowManual()" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-teal-700 px-2 py-0.5 rounded-lg">+ Catat</button>
+              </div>
+              <div id="session-mistakes-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+              <input id="session-notes" type="text" placeholder="Catatan tambahan (opsional)..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+              <button type="button" onclick="savePillarNotesToLastLog()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2 rounded-xl text-[11px] shadow-sm">
+                💾 Simpan Catatan Evaluasi
+              </button>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- TAB 2: MILESTONE JUZ MUTQIN (SESUAI INDEX.HTML) -->
+        <section id="tab-mutqin" class="tab-content hidden space-y-3">
+          <!-- METRICS & COUNTER MUTQIN (DIPINDAHKAN DARI TAB MURAJA'AH) -->
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm">
+              <p class="text-[9px] text-slate-400 font-semibold uppercase">Mutqin</p>
+              <p id="stat-combined-mutqin" class="text-xs font-extrabold text-teal-700 mt-0.5">0 / 30 Juz</p>
+              <p id="stat-mutqin-pages-sub" class="text-[9px] text-slate-400 font-mono">0 / 604 Hal</p>
+            </div>
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm">
+              <p class="text-[9px] text-slate-400 font-semibold uppercase">Setor Ziyadah</p>
+              <p id="stat-today-ziyadah" class="text-xs font-extrabold text-teal-600 mt-0.5">0 Kali</p>
+              <p class="text-[9px] text-slate-400">Hari Ini</p>
+            </div>
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm">
+              <p class="text-[9px] text-slate-400 font-semibold uppercase">Setor Mutqin</p>
+              <p id="stat-today-mutqin" class="text-xs font-extrabold text-amber-600 mt-0.5">0 Kali</p>
+              <p class="text-[9px] text-slate-400">Hari Ini</p>
+            </div>
+          </div>
+          <div class="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-3 flex justify-between items-center">
+            <div>
+              <h3 class="font-bold text-xs text-slate-800 flex items-center gap-1.5">
+                <span>👑</span> Rekam Jejak Juz Mutqin
+              </h3>
+              <p class="text-[10px] text-slate-400">Pencapaian juz, siklus putaran & evaluasi pemutihan titik rawan.</p>
+            </div>
+            <span id="mutqin-summary-badge" class="bg-amber-50 text-amber-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-amber-200">0 / 30 Juz</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 p-2 rounded-2xl border border-slate-100">
+              <p class="text-[9px] text-slate-400 font-semibold uppercase">Juz Unik</p>
+              <p id="mutqin-total-count" class="text-xs sm:text-sm font-extrabold text-teal-700 mt-0.5">0 Juz</p>
+            </div>
+            <div class="bg-amber-50/70 p-2 rounded-2xl border border-amber-100">
+              <p class="text-[9px] text-amber-800 font-semibold uppercase">Total Putaran</p>
+              <p id="mutqin-cumulative-rounds" class="text-xs sm:text-sm font-extrabold text-amber-700 mt-0.5">0x Setor</p>
+            </div>
+            <div class="bg-slate-50 p-2 rounded-2xl border border-slate-100">
+              <p class="text-[9px] text-slate-400 font-semibold uppercase">Rata-rata Laju</p>
+              <p id="mutqin-avg-gap" class="text-xs sm:text-sm font-extrabold text-teal-700 mt-0.5">- Hari</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-[11px] font-bold text-slate-700">Daftar Juz Mutqin:</h4>
+            <div id="mutqin-milestone-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <div class="flex justify-between items-center">
+              <h4 class="font-bold text-xs text-slate-800">Riwayat Setoran (7 Hari Terakhir)</h4>
+              <span class="text-[9px] text-teal-700 font-bold bg-teal-50 px-2 py-0.5 rounded-full">Terverifikasi</span>
+            </div>
+            <div id="recent-logs-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: REKAPITULASI (SESUAI INDEX.HTML) -->
+        <section id="tab-stats" class="tab-content hidden bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-3 flex justify-between items-center">
+            <div>
+              <h3 class="font-bold text-xs text-slate-800">Rekapitulasi Hafalan</h3>
+              <p id="stat-period-desc" class="text-[10px] text-slate-400">Pekan Ini</p>
+            </div>
+            <div class="flex bg-slate-100 p-0.5 rounded-xl text-[9px] font-bold overflow-x-auto">
+              <button onclick="setStatsPeriod('daily')" id="btn-period-daily" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800">Harian</button>
+              <button onclick="setStatsPeriod('weekly')" id="btn-period-weekly" class="px-2 py-1 rounded-lg bg-white text-teal-700 shadow-sm font-bold">Pekan</button>
+              <button onclick="setStatsPeriod('monthly')" id="btn-period-monthly" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800">Bulan</button>
+              <button onclick="setStatsPeriod('yearly')" id="btn-period-yearly" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800">Tahun</button>
+              <button onclick="setStatsPeriod('lifetime')" id="btn-period-lifetime" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800">Seumur Hidup</button>
+            </div>
+          </div>
+
+          <div class="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-teal-500/10 p-3.5 rounded-2xl border border-amber-500/20 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                <span>🔥</span> KONSISTENSI STREAK MUDAWAMAH
+              </span>
+              <span class="text-[9px] bg-white text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-200">Disiplin Harian</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center pt-1">
+              <div class="bg-white p-2 rounded-xl border border-amber-100 shadow-2xs">
+                <p class="text-[9px] text-slate-400 font-bold uppercase">Streak Aktif</p>
+                <p id="streak-current-val" class="text-xs sm:text-sm font-black text-amber-600 mt-0.5">0 Hari</p>
+              </div>
+              <div class="bg-white p-2 rounded-xl border border-orange-100 shadow-2xs">
+                <p class="text-[9px] text-slate-400 font-bold uppercase">Streak Terlama</p>
+                <p id="streak-longest-val" class="text-xs sm:text-sm font-black text-orange-600 mt-0.5">0 Hari</p>
+              </div>
+              <div class="bg-white p-2 rounded-xl border border-teal-100 shadow-2xs">
+                <p class="text-[9px] text-slate-400 font-bold uppercase">Rata-rata</p>
+                <p id="streak-avg-val" class="text-xs sm:text-sm font-black text-teal-700 mt-0.5">0 Hari</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-teal-50/60 p-2.5 rounded-2xl border border-teal-100">
+              <p class="text-[10px] text-teal-700 font-semibold">Ziyadah Bersih</p>
+              <p id="stat-period-ziyadah" class="text-xs sm:text-sm font-extrabold text-teal-700 mt-0.5">0 Hal</p>
+              <p class="text-[8px] text-teal-600/70 font-medium">(Maks 604 Hal)</p>
+            </div>
+            <div class="bg-indigo-50/60 p-2.5 rounded-2xl border border-indigo-100">
+              <p class="text-[10px] text-indigo-700 font-semibold">Ulang 7 Hari</p>
+              <p id="stat-period-ulang" class="text-xs sm:text-sm font-extrabold text-indigo-600 mt-0.5">0x Setor</p>
+              <p class="text-[8px] text-indigo-500/70 font-medium">(Jumlah Setor)</p>
+            </div>
+            <div class="bg-amber-50/60 p-2.5 rounded-2xl border border-amber-100">
+              <p class="text-[10px] text-amber-700 font-semibold">Mutqin</p>
+              <p id="stat-period-mutqin" class="text-xs sm:text-sm font-extrabold text-amber-600 mt-0.5">0x Setor</p>
+              <p class="text-[8px] text-amber-600/70 font-medium">(Jumlah Setor)</p>
+            </div>
+          </div>
+
+          <div class="relative w-full h-56 pt-2">
+            <canvas id="periodChart"></canvas>
+          </div>
+          <p class="text-[9px] text-slate-400 text-center italic">*Grafik batang menampilkan akumulasi beban ikhtiar (halaman diulang & 20 hal/juz).</p>
+
+          <div class="pt-2 border-t border-slate-100 flex gap-2">
+            <button onclick="exportCSV()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-xs py-2.5 rounded-xl font-bold border border-slate-200 text-slate-700">Unduh CSV</button>
+            <button onclick="exportPDF()" class="flex-1 bg-teal-600 hover:bg-teal-700 text-xs py-2.5 rounded-xl font-bold text-white shadow-md shadow-teal-600/20">Cetak Rapor PDF</button>
+          </div>
+        </section>
+
+        <!-- TAB 4: SUPER ADMIN (SESUAI INDEX.HTML, KHUSUS ADMIN) -->
+        <section id="tab-admin" class="tab-content hidden bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-3 flex justify-between items-start">
+            <div>
+              <h3 class="font-bold text-xs text-slate-800">Panel Kontrol Super Admin</h3>
+              <p class="text-[10px] text-slate-400">Lisensi, promosi jualan, pengumuman, & master rapor.</p>
+            </div>
+            <span class="text-[9px] bg-teal-50 text-teal-700 border border-teal-200 font-bold px-2 py-0.5 rounded-full">SUPER ADMIN</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+              <p class="text-[10px] text-slate-400">Total Santri Aktif</p>
+              <p id="admin-total-users" class="text-sm font-extrabold text-teal-700 mt-0.5">0 Santri</p>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+              <p class="text-[10px] text-slate-400">Total Halaman Terkumpul</p>
+              <p id="admin-total-pages-global" class="text-sm font-extrabold text-teal-700 mt-0.5">0 Hal</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2">
+            <p class="text-[11px] font-bold text-slate-700">Ekspor Laporan Master (Semua Santri):</p>
+            <div class="flex gap-2">
+              <button onclick="exportAdminMasterCSV()" class="flex-1 bg-white hover:bg-slate-100 text-[11px] py-2.5 rounded-xl font-bold border border-slate-200 text-slate-700 shadow-sm">Master CSV</button>
+              <button onclick="exportAdminMasterPDF()" class="flex-1 bg-teal-600 hover:bg-teal-700 text-[11px] py-2.5 rounded-xl font-bold text-white shadow-md shadow-teal-600/20">Master PDF</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-2xl text-[10px] font-bold text-center gap-1">
+            <button onclick="switchAdminSubTab('approval')" id="btn-adm-sub-approval" class="py-1.5 rounded-xl bg-white text-teal-700 shadow-sm">Approval</button>
+            <button onclick="switchAdminSubTab('leaderboard')" id="btn-adm-sub-leaderboard" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">Ranking</button>
+            <button onclick="switchAdminSubTab('announcement')" id="btn-adm-sub-announcement" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">📢 Info</button>
+            <button onclick="switchAdminSubTab('promo')" id="btn-adm-sub-promo" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">🎁 Jualan</button>
+          </div>
+
+          <div id="admin-sub-approval" class="space-y-2">
+            <h4 class="text-[11px] font-bold text-slate-700">Pendaftar Menunggu Persetujuan:</h4>
+            <div id="admin-pending-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div id="admin-sub-leaderboard" class="hidden space-y-3">
+            <div class="flex justify-between items-center">
+              <h4 class="text-[11px] font-bold text-slate-700">Peringkat Prestasi Santri</h4>
+              <select id="admin-rank-type" onchange="renderAdminLeaderboard()" class="bg-slate-50 border border-slate-200 rounded-lg text-[10px] px-2 py-1 text-teal-700 font-bold">
+                <option value="mutqin">👑 Juz Mutqin Terbanyak</option>
+                <option value="ziyadah">⚡ Ziyadah Teraktif</option>
+                <option value="ulang7">🔁 Ulang 7 Hari Teraktif</option>
+              </select>
+            </div>
+            <div id="admin-leaderboard-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div id="admin-sub-announcement" class="hidden space-y-3.5">
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+              <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                <h4 class="text-xs font-bold text-slate-800">📢 Pengaturan Pengumuman</h4>
+                <label class="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-1 rounded-xl border border-slate-200">
+                  <span class="text-[10px] font-bold text-slate-700">Aktifkan</span>
+                  <input id="input-ann-active" type="checkbox" class="w-4 h-4 text-teal-600 rounded">
+                </label>
+              </div>
+              <input id="input-ann-title" type="text" placeholder="Judul Pengumuman" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <textarea id="input-ann-content" rows="2" placeholder="Isi Pesan Pengumuman" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"></textarea>
+              <input id="input-ann-source" type="text" placeholder="Sumber / Penulis" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <button onclick="saveAnnouncementSettings()" class="w-full bg-amber-600 text-white font-bold py-2.5 rounded-xl text-xs">💾 Simpan Pengumuman</button>
+            </div>
+          </div>
+
+          <div id="admin-sub-promo" class="hidden space-y-3.5">
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+              <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                <h4 class="text-xs font-bold text-slate-800">🎁 Pengaturan Banner Jualan</h4>
+                <label class="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-1 rounded-xl border border-slate-200">
+                  <span class="text-[10px] font-bold text-slate-700">Aktifkan</span>
+                  <input id="input-promo-active" type="checkbox" class="w-4 h-4 text-teal-600 rounded">
+                </label>
+              </div>
+              <input id="input-promo-badge" type="text" placeholder="Badge (PROMO SPESIAL)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <input id="input-promo-title" type="text" placeholder="Judul Produk" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <input id="input-promo-desc" type="text" placeholder="Deskripsi Singkat" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <div class="grid grid-cols-2 gap-2">
+                <input id="input-promo-cta" type="text" placeholder="Teks Tombol" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+                <input id="input-promo-url" type="text" placeholder="https://..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              </div>
+              <button onclick="savePromoSettings()" class="w-full bg-teal-600 text-white font-bold py-2.5 rounded-xl text-xs">💾 Simpan Banner Jualan</button>
+            </div>
+          </div>
+        </section>
+
+</main>
+
+      <!-- BOTTOM NAV (FIT PHONE SHELL) -->
+      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white/95 backdrop-blur border-t border-slate-200 flex justify-around py-2.5 z-40 shadow-lg">
+        <button onclick="switchTab('tab-murajaah', this)" class="nav-btn text-teal-600 text-[11px] font-bold flex flex-col items-center gap-0.5">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+          <span>Muraja'ah</span>
+        </button>
+        <button onclick="switchTab('tab-mutqin', this)" class="nav-btn text-slate-400 text-[11px] font-medium flex flex-col items-center gap-0.5 hover:text-slate-600">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+          <span>Mutqin</span>
+        </button>
+        <button onclick="switchTab('tab-stats', this)" class="nav-btn text-slate-400 text-[11px] font-medium flex flex-col items-center gap-0.5 hover:text-slate-600">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+          <span>Rekap</span>
+        </button>
+<button id="nav-btn-admin" onclick="switchTab('tab-admin', this)" class="nav-btn hidden text-slate-400 text-[11px] font-medium flex flex-col items-center gap-0.5 hover:text-slate-600">
+          <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+          <span class="text-amber-600 font-bold">Admin</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://swatmurzabdmsxqhcchy.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3YXRtdXJ6YWJkbXN4cWhjY2h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc0NDg3MzgsImV4cCI6MjEwMzAyNDczOH0.HAxMwyE8ZkfPoZFoP9hdq7KH_Kg0RQoHz7DKV9UnuQg";
+    const ADMIN_EMAIL = "djoddi99@gmail.com";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const SURAHS = [
+      [1,"Al-Fatihah",1],[2,"Al-Baqarah",2],[3,"Ali 'Imran",50],[4,"An-Nisa'",77],[5,"Al-Ma'idah",106],
+      [6,"Al-An'am",128],[7,"Al-A'raf",151],[8,"Al-Anfal",177],[9,"At-Taubah",187],[10,"Yunus",208],
+      [11,"Hud",221],[12,"Yusuf",235],[13,"Ar-Ra'd",249],[14,"Ibrahim",255],[15,"Al-Hijr",262],
+      [16,"An-Nahl",267],[17,"Al-Isra'",282],[18,"Al-Kahfi",293],[19,"Maryam",305],[20,"Taha",312],
+      [21,"Al-Anbiya'",322],[22,"Al-Hajj",332],[23,"Al-Mu'minun",342],[24,"An-Nur",350],[25,"Al-Furqan",359],
+      [26,"Asy-Syu'ara'",367],[27,"An-Naml",377],[28,"Al-Qasas",385],[29,"Al-'Ankabut",396],[30,"Ar-Rum",404],
+      [31,"Luqman",411],[32,"As-Sajdah",415],[33,"Al-Ahzab",418],[34,"Saba'",428],[35,"Fatir",434],
+      [36,"Yasin",440],[37,"As-Saffat",446],[38,"Sad",453],[39,"Az-Zumar",458],[40,"Ghafir",467],
+      [41,"Fussilat",477],[42,"Asy-Syura",483],[43,"Az-Zukhruf",489],[44,"Ad-Dukhan",496],[45,"Al-Jasiyah",499],
+      [46,"Al-Ahqaf",502],[47,"Muhammad",507],[48,"Al-Fath",511],[49,"Al-Hujurat",515],[50,"Qaf",518],
+      [51,"Az-Zariyat",520],[52,"At-Tur",523],[53,"An-Najm",526],[54,"Al-Qamar",528],[55,"Ar-Rahman",531],
+      [56,"Al-Waqi'ah",534],[57,"Al-Hadid",537],[58,"Al-Mujadilah",542],[59,"Al-Hasyr",545],[60,"Al-Mumtahanah",549],
+      [61,"As-Saff",551],[62,"Al-Jumu'ah",553],[63,"Al-Munafiqun",554],[64,"At-Taghabun",556],[65,"At-Talaq",558],
+      [66,"At-Tahrim",560],[67,"Al-Mulk",562],[68,"Al-Qalam",564],[69,"Al-Haqqah",566],[70,"Al-Ma'arij",568],
+      [71,"Nuh",570],[72,"Al-Jinn",572],[73,"Al-Muzzammil",574],[74,"Al-Muddassir",575],[75,"Al-Qiyamah",577],
+      [76,"Al-Insan",578],[77,"Al-Mursalat",580],[78,"An-Naba'",582],[79,"An-Nazi'at",583],[80,"'Abasa",585],
+      [81,"At-Takwir",586],[82,"Al-Infitar",587],[83,"Al-Mutaffifin",587],[84,"Al-Insyiqaq",589],[85,"Al-Buruj",590],
+      [86,"At-Tariq",591],[87,"Al-A'la",591],[88,"Al-Ghasyiyah",592],[89,"Al-Fajr",593],[90,"Al-Balad",594],
+      [91,"Asy-Syams",595],[92,"Al-Lail",595],[93,"Ad-Duha",596],[94,"Asy-Syarh",596],[95,"At-Tin",597],
+      [96,"Al-'Alaq",597],[97,"Al-Qadr",598],[98,"Al-Bayyinah",598],[99,"Az-Zalzalah",599],[100,"Al-'Adiyat",599],
+      [101,"Al-Qari'ah",600],[102,"At-Takasur",600],[103,"Al-'Asr",601],[104,"Al-Humazah",601],[105,"Al-Fil",601],
+      [106,"Quraisy",602],[107,"Al-Ma'un",602],[108,"Al-Kausar",602],[109,"Al-Kafirun",603],[110,"An-Nasr",603],
+      [111,"Al-Lahab",603],[112,"Al-Ikhlas",604],[113,"Al-Falaq",604],[114,"An-Nas",604]
+    ];
+    const QURAN_SURAHS = SURAHS.map(([no, name]) => ({ no, name }));
+
+    const DATA_DIR = './data/qpc1/';
+    const pageCache = {};
+    let authMode = 'login';
+    let currentUser = null;
+    let userLogs = [];
+    let allUsersData = [];
+    let allGlobalLogs = [];
+    let activeStatsPeriod = 'weekly';
+    let chartInstance = null;
+
+    let currentPage = 1;
+    let sessionPillar = 'Ziyadah';
+    let reverseKaraoke = false;
+    let flatWords = [];
+    let cursorIdx = 0;
+    let revealed = new Set();
+    let peeking = new Set();
+    let sessionRepeat = 1;
+    let sessionMistakes = 0;
+    let sessionPeeks = 0;
+    let sessionStartPage = 1;
+    let sessionTotalRevealed = 0;
+    let sessionPagesCompleted = 0;
+    let hasUnsavedProgress = false;
+    let lastSavedLogId = null;
+    let sessionMistakeItems = []; // { surah, ayah, type, similar_surah, similar_ayah }
+    let autoAdvanceTimer = null;
+    let monitorClearTimer = null;
+    let micOn = false;
+    let micStopRequested = false;
+    let micPausedForModal = false;
+    let recognition = null;
+
+    const pad3 = (n) => String(n).padStart(3, '0');
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-msg').textContent = msg;
+      box.className = isErr
+        ? "bg-rose-600 text-white text-xs font-semibold py-2.5 px-4 rounded-2xl shadow-xl text-center"
+        : "bg-teal-600 text-white text-xs font-semibold py-2.5 px-4 rounded-2xl shadow-xl text-center";
+      el.classList.remove('opacity-0', 'pointer-events-none');
+      setTimeout(() => el.classList.add('opacity-0', 'pointer-events-none'), 2500);
+    }
+
+    function toggleAuthMode(mode) {
+      authMode = mode;
+      document.getElementById('group-name').classList.toggle('hidden', mode !== 'register');
+      document.getElementById('btn-auth-text').textContent = mode === 'register' ? 'Daftar Akun Baru' : 'Masuk Sekarang';
+      document.getElementById('btn-tab-login').className = mode === 'login' ? 'flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'flex-1 py-2 rounded-xl text-slate-500';
+      document.getElementById('btn-tab-register').className = mode === 'register' ? 'flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'flex-1 py-2 rounded-xl text-slate-500';
+    }
+
+    async function handleAuthSubmit() {
+      const email = document.getElementById('input-email').value.trim().toLowerCase();
+      const password = document.getElementById('input-password').value.trim();
+      const name = document.getElementById('input-name').value.trim();
+      if (!email || !password) return showToast("Lengkapi email & kata sandi", true);
+      try {
+        if (authMode === 'register') {
+          if (!name) return showToast("Isi nama lengkap", true);
+          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
+          if (error) throw error;
+          await sb.from('profiles').insert([{ id: data.user.id, email, full_name: name, role: email === ADMIN_EMAIL ? 'admin' : 'user', is_active: true }]);
+          await loadUserProfile(data.user);
+        } else {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await loadUserProfile(data.user);
+        }
+      } catch (e) {
+        showToast(e.message || "Gagal login", true);
+      }
+    }
+
+    async function loadUserProfile(authUser) {
+      const { data: profile } = await sb.from('profiles').select('*').eq('id', authUser.id).single();
+      currentUser = profile || { id: authUser.id, email: authUser.email, full_name: authUser.email.split('@')[0], role: 'user' };
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('main-dashboard').classList.remove('hidden');
+      document.getElementById('header-user-name').textContent = currentUser.full_name;
+      document.getElementById('header-user-email').textContent = currentUser.email;
+
+      const isAdmin = currentUser.role === 'admin' || currentUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      document.getElementById('header-role-badge').classList.toggle('hidden', !isAdmin);
+      document.getElementById('nav-btn-admin').classList.toggle('hidden', !isAdmin);
+      if (isAdmin) loadAdminData();
+
+      await fetchUserLogs();
+      updateDashboardUI();
+      loadQPC2Page(1);
+    }
+
+    async function handleLogout() {
+      await sb.auth.signOut();
+      currentUser = null;
+      document.getElementById('main-dashboard').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('header-role-badge').classList.add('hidden');
+      document.getElementById('nav-btn-admin').classList.add('hidden');
+    }
+
+    async function fetchUserLogs() {
+      if (!currentUser) return;
+      const { data } = await sb.from('tahfizh_logs').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+      userLogs = data || [];
+    }
+
+    function calculateStreaks(logs) {
+      if (!logs.length) return { current: 0, longest: 0, average: 0 };
+      const dateSet = new Set(logs.map(l => {
+        const d = new Date(l.created_at);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }));
+      const sorted = Array.from(dateSet).sort();
+      let longest = 0, temp = 0, list = [];
+      for (let i = 0; i < sorted.length; i++) {
+        if (i === 0) temp = 1;
+        else {
+          const diff = Math.round((new Date(sorted[i]) - new Date(sorted[i - 1])) / 86400000);
+          if (diff === 1) temp++; else { list.push(temp); temp = 1; }
+        }
+        if (temp > longest) longest = temp;
+      }
+      if (temp > 0) list.push(temp);
+      const average = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+
+      const now = new Date();
+      const tStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const yStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      let current = 0, anchor = dateSet.has(tStr) ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : (dateSet.has(yStr) ? y : null);
+      if (anchor) {
+        let c = anchor;
+        while (true) {
+          const cs = `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}`;
+          if (dateSet.has(cs)) { current++; c = new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1); } else break;
+        }
+      }
+      return { current, longest, average };
+    }
+
+    function updateDashboardUI() {
+      const mutqinLogs = userLogs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));
+      const mutqinSet = new Set(mutqinLogs.map(l => l.juz));
+      document.getElementById('stat-combined-mutqin').textContent = `${mutqinSet.size} / 30 Juz`;
+      document.getElementById('stat-mutqin-pages-sub').textContent = `${mutqinSet.size * 20} / 604 Hal`;
+
+      const todayStr = new Date().toDateString();
+      const todayLogs = userLogs.filter(l => new Date(l.created_at).toDateString() === todayStr);
+      document.getElementById('stat-today-ziyadah').textContent = `${todayLogs.filter(l => l.pillar === 'Ziyadah').length} Kali`;
+      document.getElementById('stat-today-mutqin').textContent = `${todayLogs.filter(l => l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin').length} Kali`;
+
+      const streaks = calculateStreaks(userLogs);
+      document.getElementById('streak-current-val').textContent = `${streaks.current} Hari`;
+      document.getElementById('streak-longest-val').textContent = `${streaks.longest} Hari`;
+      document.getElementById('streak-avg-val').textContent = `± ${streaks.average} Hari`;
+
+      renderRecent7Days();
+      renderMutqinMilestones();
+      renderPeriodicStats();
+    }
+
+    function renderRecent7Days() {
+      const container = document.getElementById('recent-logs-list');
+      const now = new Date();
+      const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0);
+      const logs7 = userLogs.filter(l => new Date(l.created_at) >= sevenDaysAgo);
+      container.innerHTML = logs7.length ? logs7.map(l => {
+        const badge = l.quality === 'Hijau'
+          ? '<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🟢 Lancar</span>'
+          : (l.quality === 'Kuning' ? '<span class="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🟡 Ragu</span>' : '<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🔴 Rapuh</span>');
+        const dateStr = new Date(l.created_at).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+        return `<div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-100 flex justify-between items-center text-xs">
+          <div><div class="font-bold text-slate-800">${l.pillar} • ${l.surah || ('Juz ' + l.juz)}</div><p class="text-[10px] text-slate-400">${dateStr} • ${l.notes || '-'}</p></div>
+          <div>${badge}</div>
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-400 italic text-center py-4">Belum ada setoran 7 hari terakhir.</p>';
+    }
+
+    // TAB MUTQIN (SESUAI INDEX.HTML)
+    function renderMutqinMilestones() {
+      const valid = userLogs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));
+      document.getElementById('mutqin-cumulative-rounds').textContent = `${valid.length}x Setor`;
+      const juzStats = {};
+      valid.forEach(l => {
+        const juz = l.juz, time = new Date(l.created_at).getTime();
+        if (!juzStats[juz]) juzStats[juz] = { juz, history: [], firstDate: new Date(l.created_at), firstTime: time, latestTime: time, latestLog: l, count: 0 };
+        juzStats[juz].history.push(l); juzStats[juz].count++;
+        if (time < juzStats[juz].firstTime) { juzStats[juz].firstTime = time; juzStats[juz].firstDate = new Date(l.created_at); }
+        if (time >= juzStats[juz].latestTime) { juzStats[juz].latestTime = time; juzStats[juz].latestLog = l; }
+      });
+      const arr = Object.values(juzStats).sort((a, b) => a.firstTime - b.firstTime);
+      document.getElementById('mutqin-summary-badge').textContent = `${arr.length} / 30 Juz`;
+      document.getElementById('mutqin-total-count').textContent = `${arr.length} Juz`;
+      const listContainer = document.getElementById('mutqin-milestone-list');
+      listContainer.innerHTML = '';
+      if (!arr.length) {
+        listContainer.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-5">Belum ada Juz yang disahkan lewat pilar Mutqin.</p>';
+        document.getElementById('mutqin-avg-gap').textContent = '- Hari';
+        return;
+      }
+      let totalGap = 0, gapCount = 0;
+      arr.forEach((item, index) => {
+        let gapBadge = index === 0 ? '<span class="text-[9px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full border border-slate-200">🏁 Awal</span>' : (() => {
+          const diff = Math.max(1, Math.round((item.firstTime - arr[index - 1].firstTime) / 86400000));
+          totalGap += diff; gapCount++;
+          return `<span class="text-[9px] bg-amber-50 text-amber-700 font-bold px-2 py-0.5 rounded-full border border-amber-200">⚡ Gap Juz: ${diff} Hari</span>`;
+        })();
+        const mCount = item.latestLog.mistakes_count || 0;
+        const evalHTML = mCount === 0
+          ? `<div class="mt-2 bg-emerald-50/90 border border-emerald-200 p-2 rounded-xl text-[10px] text-emerald-800 font-bold">🟢 Mumtaz Bersih (0 Titik Rawan)</div>`
+          : `<div class="mt-2 bg-amber-50/80 border border-amber-200 p-2 rounded-xl text-[10px] text-amber-900 font-bold">⚠️ ${mCount} Titik Rawan • ${item.latestLog.notes || ''}</div>`;
+        const dateStr = item.firstDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1.5';
+        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded-full border border-emerald-200">🔄 Putaran ke-${item.count}</span></div><p class="text-[10px] text-slate-400">Disahkan: ${dateStr}</p></div></div><div>${gapBadge}</div></div>${evalHTML}`;
+        listContainer.appendChild(card);
+      });
+      document.getElementById('mutqin-avg-gap').textContent = gapCount ? `± ${Math.round(totalGap / gapCount)} Hari` : '1 Juz Tuntas';
+    }
+
+    // TAB REKAP (SESUAI INDEX.HTML)
+    function setStatsPeriod(period) {
+      activeStatsPeriod = period;
+      ['daily', 'weekly', 'monthly', 'yearly', 'lifetime'].forEach(p => {
+        const btn = document.getElementById(`btn-period-${p}`);
+        if (btn) btn.className = p === period ? "px-2 py-1 rounded-lg bg-white text-teal-700 shadow-sm font-bold" : "px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 font-medium";
+      });
+      renderPeriodicStats();
+    }
+
+    function calculateCleanZiyadahPages(logs) {
+      const s = new Set();
+      logs.filter(l => l.pillar === 'Ziyadah').forEach(l => {
+        const ps = l.page_start || l.page || 1, pe = l.page_end || ps;
+        for (let p = ps; p <= pe; p++) s.add(p);
+      });
+      return Math.min(604, s.size);
+    }
+
+    function renderPeriodicStats() {
+      const now = new Date();
+      let filtered = [], labels = [], zData = [], uData = [], mData = [];
+      if (activeStatsPeriod === 'daily') {
+        document.getElementById('stat-period-desc').textContent = "Harian (Per Jam Hari Ini)";
+        const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+        filtered = userLogs.filter(l => new Date(l.created_at) >= t0);
+        labels = ['00-06','06-09','09-12','12-15','15-18','18-21','21-24'];
+        zData = new Array(7).fill(0); uData = new Array(7).fill(0); mData = new Array(7).fill(0);
+        filtered.forEach(l => {
+          const h = new Date(l.created_at).getHours();
+          const i = h < 6 ? 0 : h < 9 ? 1 : h < 12 ? 2 : h < 15 ? 3 : h < 18 ? 4 : h < 21 ? 5 : 6;
+          if (l.pillar === 'Ziyadah') zData[i] += parseFloat(l.portion_value || 1) * parseInt(l.repetition_count || 1);
+          else if (l.pillar === 'Ulang 7 Hari') uData[i] += 20;
+          else mData[i] += 20;
+        });
+      } else if (activeStatsPeriod === 'weekly') {
+        document.getElementById('stat-period-desc').textContent = "Pekan Ini (7 Hari Terakhir)";
+        const dn = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'], map = {};
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          labels.push(`${dn[d.getDay()]} (${d.getDate()})`); map[k] = labels.length - 1;
+        }
+        const s7 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0);
+        filtered = userLogs.filter(l => new Date(l.created_at) >= s7);
+        zData = new Array(7).fill(0); uData = new Array(7).fill(0); mData = new Array(7).fill(0);
+        filtered.forEach(l => {
+          const d = new Date(l.created_at);
+          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const i = map[k]; if (i === undefined) return;
+          if (l.pillar === 'Ziyadah') zData[i] += parseFloat(l.portion_value || 1) * parseInt(l.repetition_count || 1);
+          else if (l.pillar === 'Ulang 7 Hari') uData[i] += 20;
+          else mData[i] += 20;
+        });
+      } else if (activeStatsPeriod === 'monthly') {
+        document.getElementById('stat-period-desc').textContent = `Bulan ${now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`;
+        filtered = userLogs.filter(l => { const d = new Date(l.created_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+        labels = ['Pekan 1','Pekan 2','Pekan 3','Pekan 4'];
+        zData = [0,0,0,0]; uData = [0,0,0,0]; mData = [0,0,0,0];
+        filtered.forEach(l => {
+          const i = Math.min(3, Math.floor((new Date(l.created_at).getDate() - 1) / 7));
+          if (l.pillar === 'Ziyadah') zData[i] += parseFloat(l.portion_value || 1) * parseInt(l.repetition_count || 1);
+          else if (l.pillar === 'Ulang 7 Hari') uData[i] += 20;
+          else mData[i] += 20;
+        });
+      } else if (activeStatsPeriod === 'yearly') {
+        document.getElementById('stat-period-desc').textContent = `Tahun ${now.getFullYear()}`;
+        filtered = userLogs.filter(l => new Date(l.created_at).getFullYear() === now.getFullYear());
+        labels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        zData = new Array(12).fill(0); uData = new Array(12).fill(0); mData = new Array(12).fill(0);
+        filtered.forEach(l => {
+          const i = new Date(l.created_at).getMonth();
+          if (l.pillar === 'Ziyadah') zData[i] += parseFloat(l.portion_value || 1) * parseInt(l.repetition_count || 1);
+          else if (l.pillar === 'Ulang 7 Hari') uData[i] += 20;
+          else mData[i] += 20;
+        });
+      } else {
+        document.getElementById('stat-period-desc').textContent = "Rekap Seumur Hidup";
+        filtered = [...userLogs];
+        const ys = Array.from(new Set(userLogs.map(l => new Date(l.created_at).getFullYear()))).sort((a, b) => a - b);
+        if (!ys.length) ys.push(now.getFullYear());
+        labels = ys.map(y => `Thn ${y}`);
+        zData = new Array(ys.length).fill(0); uData = new Array(ys.length).fill(0); mData = new Array(ys.length).fill(0);
+        filtered.forEach(l => {
+          const i = ys.indexOf(new Date(l.created_at).getFullYear()); if (i < 0) return;
+          if (l.pillar === 'Ziyadah') zData[i] += parseFloat(l.portion_value || 1) * parseInt(l.repetition_count || 1);
+          else if (l.pillar === 'Ulang 7 Hari') uData[i] += 20;
+          else mData[i] += 20;
+        });
+      }
+
+      document.getElementById('stat-period-ziyadah').textContent = `${calculateCleanZiyadahPages(filtered)} Hal`;
+      document.getElementById('stat-period-ulang').textContent = `${filtered.filter(l => l.pillar === 'Ulang 7 Hari').length} Kali`;
+      document.getElementById('stat-period-mutqin').textContent = `${filtered.filter(l => l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin').length} Kali`;
+
+      const ctx = document.getElementById('periodChart')?.getContext('2d');
+      if (!ctx) return;
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Ziyadah', data: zData.map(v => parseFloat(v.toFixed(1))), backgroundColor: '#0d9488', borderRadius: 5 },
+            { label: 'Ulang 7 Hari', data: uData, backgroundColor: '#6366f1', borderRadius: 5 },
+            { label: 'Mutqin', data: mData, backgroundColor: '#f59e0b', borderRadius: 5 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 8, font: { size: 9, weight: 'bold' } } } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } }
+      });
+    }
+
+    // ADMIN FUNCTIONS (SESUAI INDEX.HTML)
+    async function loadAdminData() {
+      const { data: users } = await sb.from('profiles').select('*');
+      const { data: logs } = await sb.from('tahfizh_logs').select('*');
+      allUsersData = users || []; allGlobalLogs = logs || [];
+      document.getElementById('admin-total-users').textContent = `${allUsersData.filter(u => u.is_active).length} Santri`;
+      const totP = allGlobalLogs.filter(l => l.pillar === 'Ziyadah' && l.portion_value).reduce((s, i) => s + parseFloat(i.portion_value), 0);
+      document.getElementById('admin-total-pages-global').textContent = `${Math.round(totP)} Hal`;
+      renderAdminPendingApproval();
+      renderAdminLeaderboard();
+    }
+
+    function switchAdminSubTab(sub) {
+      ['approval','leaderboard','announcement','promo'].forEach(s => {
+        document.getElementById(`admin-sub-${s}`).classList.add('hidden');
+        document.getElementById(`btn-adm-sub-${s}`).className = "py-1.5 rounded-xl text-slate-500 hover:text-slate-800";
+      });
+      document.getElementById(`admin-sub-${sub}`).classList.remove('hidden');
+      document.getElementById(`btn-adm-sub-${sub}`).className = "py-1.5 rounded-xl bg-white text-teal-700 shadow-sm";
+    }
+
+    function renderAdminPendingApproval() {
+      const c = document.getElementById('admin-pending-list');
+      const p = allUsersData.filter(u => !u.is_active && u.role !== 'admin');
+      c.innerHTML = p.length ? p.map(u => `<div class="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex justify-between items-center text-xs"><div><p class="font-bold text-slate-800">${u.full_name}</p><p class="text-[10px] text-slate-400 font-mono">${u.email}</p></div><button onclick="approveUser('${u.id}')" class="bg-teal-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-xl">Setujui</button></div>`).join('') : '<p class="text-xs text-slate-400 italic text-center py-4">Tidak ada pendaftar menunggu.</p>';
+    }
+
+    async function approveUser(id) {
+      const { error } = await sb.from('profiles').update({ is_active: true }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast("Akun diaktifkan!"); await loadAdminData();
+    }
+
+    function getAdminLeaderboardData() {
+      return allUsersData.filter(u => u.is_active).map(u => {
+        const logs = allGlobalLogs.filter(l => l.user_id === u.id);
+        const ms = new Set(logs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin')).map(l => l.juz));
+        return { name: u.full_name, email: u.email, mutqinJuz: ms.size, mutqinPages: ms.size * 20, ziyadahCount: logs.filter(l => l.pillar === 'Ziyadah').length, ulang7Count: logs.filter(l => l.pillar === 'Ulang 7 Hari').length, totalSetoran: logs.length };
+      });
+    }
+
+    function renderAdminLeaderboard() {
+      const c = document.getElementById('admin-leaderboard-list');
+      const type = document.getElementById('admin-rank-type').value;
+      const d = getAdminLeaderboardData();
+      if (type === 'mutqin') d.sort((a, b) => b.mutqinJuz - a.mutqinJuz);
+      else if (type === 'ziyadah') d.sort((a, b) => b.ziyadahCount - a.ziyadahCount);
+      else d.sort((a, b) => b.ulang7Count - a.ulang7Count);
+      c.innerHTML = d.map((s, i) => `<div class="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex justify-between items-center text-xs"><div class="flex items-center gap-2"><span class="font-bold w-5">${i < 3 ? ['🥇','🥈','🥉'][i] : '#' + (i + 1)}</span><div><p class="font-bold text-slate-800">${s.name}</p><p class="text-[10px] text-slate-400 font-mono">${s.email}</p></div></div><div class="text-right font-bold text-teal-700">${type === 'mutqin' ? s.mutqinJuz + ' Juz' : (type === 'ziyadah' ? s.ziyadahCount + 'x' : s.ulang7Count + 'x')}</div></div>`).join('');
+    }
+
+    async function saveAnnouncementSettings() {
+      const { error } = await sb.from('announcement_settings').upsert({
+        id: 1, is_active: document.getElementById('input-ann-active').checked,
+        title: document.getElementById('input-ann-title').value.trim() || '-',
+        content: document.getElementById('input-ann-content').value.trim() || '-',
+        source: document.getElementById('input-ann-source').value.trim() || 'Info Admin',
+        updated_at: new Date().toISOString()
+      });
+      if (error) return showToast(error.message, true);
+      showToast("Pengumuman disimpan!");
+    }
+
+    async function savePromoSettings() {
+      const { error } = await sb.from('promo_settings').upsert({
+        id: 1, is_active: document.getElementById('input-promo-active').checked,
+        badge: document.getElementById('input-promo-badge').value.trim() || 'PROMO',
+        title: document.getElementById('input-promo-title').value.trim() || '-',
+        description: document.getElementById('input-promo-desc').value.trim() || '-',
+        cta_text: document.getElementById('input-promo-cta').value.trim() || 'Beli',
+        target_url: document.getElementById('input-promo-url').value.trim() || '#',
+        updated_at: new Date().toISOString()
+      });
+      if (error) return showToast(error.message, true);
+      showToast("Promo disimpan!");
+    }
+
+    function exportAdminMasterCSV() {
+      const d = getAdminLeaderboardData();
+      if (!d.length) return showToast("Belum ada data", true);
+      let csv = 'Nama,Email,Juz Mutqin,Ziyadah,Ulang 7 Hari,Total\n';
+      d.forEach(s => { csv += `"${s.name}","${s.email}","${s.mutqinJuz}","${s.ziyadahCount}","${s.ulang7Count}","${s.totalSetoran}"\n`; });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'Master_Rekap_Tahfizh.csv'; a.click();
+    }
+
+    function exportAdminMasterPDF() {
+      const d = getAdminLeaderboardData();
+      if (!d.length) return showToast("Belum ada data", true);
+      const { jsPDF } = window.jspdf; const doc = new jsPDF();
+      doc.setFontSize(14); doc.text("LAPORAN MASTER SANTRI TAHFIZH", 14, 18);
+      let y = 30; d.forEach((s, i) => { doc.setFontSize(9); doc.text(`${i + 1}. ${s.name} - Mutqin: ${s.mutqinJuz} Juz - Ziyadah: ${s.ziyadahCount}x`, 14, y); y += 6; });
+      doc.save('Laporan_Master_Tahfizh.pdf');
+    }
+
+    // MURAJA'AH QPC1
+    let targetSurahStartNo = null;
+
+    function populateSurahDropdown() {
+      document.getElementById('surah-select').innerHTML = SURAHS.map(([no, name, page]) =>
+        `<option value="${page}" data-surah-no="${no}">${no}. ${name} (Hal. ${page})</option>`
+      ).join('');
+    }
+
+    function loadQPC2PageFromSurahSelect(selEl) {
+      const pageNum = selEl.value;
+      const opt = selEl.options[selEl.selectedIndex];
+      const surahNo = opt ? parseInt(opt.dataset.surahNo, 10) : null;
+      loadQPC2Page(pageNum, false, surahNo);
+    }
+    function syncSurahDropdown(pageNum) {
+      let activeStart = 1;
+      for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; }
+      document.getElementById('surah-select').value = String(activeStart);
+    }
+    function setSessionPillar(p) {
+      sessionPillar = p;
+      document.querySelectorAll('.spillar-btn').forEach(b => {
+        b.className = b.dataset.spillar === p ? 'spillar-btn py-1.5 rounded-xl bg-teal-600 text-white' : 'spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600';
+      });
+      const panel = document.getElementById('pillar-notes-panel');
+      const label = document.getElementById('pillar-notes-label');
+      const eligBanner = document.getElementById('mutqin-eligibility-banner');
+      if (p === 'Ziyadah') {
+        panel.classList.add('hidden');
+        eligBanner.classList.add('hidden');
+      } else if (p === 'Ulang 7 Hari') {
+        panel.classList.remove('hidden');
+        label.textContent = 'Catatan Titik Salah / Lupa (Ulang 7 Hari)';
+        eligBanner.classList.add('hidden');
+      } else {
+        panel.classList.remove('hidden');
+        label.textContent = 'Catatan Titik Rawan (Mutqin)';
+        updateMutqinEligibilityBanner();
+      }
+      renderSessionMistakeList();
+    }
+
+    function updateMutqinEligibilityBanner() {
+      const banner = document.getElementById('mutqin-eligibility-banner');
+      if (!banner) return;
+      const ulangLogs = userLogs.filter(l => l.pillar === 'Ulang 7 Hari');
+      const distinctDays = new Set(ulangLogs.map(l => new Date(l.created_at).toDateString())).size;
+      const latestUlang = ulangLogs[0];
+      const isGreen = latestUlang && latestUlang.quality === 'Hijau';
+      if (distinctDays >= 7 && isGreen) {
+        banner.className = 'rounded-xl px-2.5 py-2 text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800';
+        banner.textContent = `✅ Layak Mutqin: ${distinctDays} hari Ulang 7 Hari & hasil terakhir Hijau (0–2 salah).`;
+      } else {
+        banner.className = 'rounded-xl px-2.5 py-2 text-[10px] font-semibold bg-amber-50 border border-amber-200 text-amber-800';
+        banner.textContent = `ℹ️ Syarat lulus Mutqin: min. 7 hari Ulang 7 Hari & Hijau (0–2 salah). Progres saat ini: ${distinctDays}/7 hari.`;
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function updateVoiceMonitor(text, isNonArabic = false) {
+      const el = document.getElementById('sim-input-display');
+      if (!el) return;
+      if (monitorClearTimer) { clearTimeout(monitorClearTimer); monitorClearTimer = null; }
+      if (!text) {
+        el.textContent = 'Monitor suara (otomatis)...';
+        el.className = 'text-slate-400 text-[11px] font-sans';
+        el.setAttribute('dir', 'ltr');
+        return;
+      }
+      if (isNonArabic) {
+        // Jangan tampilkan teks Inggris/Latin di monitor agar tidak mengganggu mata
+        return;
+      }
+      // Hanya tampilkan maksimal 4 kata terakhir agar tidak menumpuk
+      const words = text.split(' ').filter(Boolean);
+      const shortText = words.slice(-4).join(' ');
+      el.textContent = shortText;
+      el.className = 'text-teal-800 text-sm font-arabic';
+      el.setAttribute('dir', 'rtl');
+      // Auto-clear jika hening > 2 detik
+      monitorClearTimer = setTimeout(() => updateVoiceMonitor(''), 2000);
+    }
+
+    function getCurrentSurahAndAyah() {
+      const sel = document.getElementById('surah-select');
+      const surahName = (sel.options[sel.selectedIndex]?.text || `Hal. ${currentPage}`).replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '');
+      const loc = flatWords[cursorIdx]?.location || '';
+      const parts = loc.split(':');
+      const ayah = parts.length >= 2 ? parseInt(parts[1], 10) || 1 : 1;
+      return { surah: `QS. ${surahName}`, ayah };
+    }
+
+    function renderSessionMistakeList() {
+      const box = document.getElementById('session-mistakes-list');
+      if (!box) return;
+      if (!sessionMistakeItems.length) {
+        box.innerHTML = '<p class="text-[10px] text-slate-400 italic text-center py-1">Belum ada titik salah/rawan tercatat.</p>';
+        return;
+      }
+      box.innerHTML = sessionMistakeItems.map((m, i) => {
+        const simText = m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah || 1})` : '';
+        return `<div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+          <span><b>${m.surah}:${m.ayah}</b> • ${m.type}${simText}</span>
+          <button type="button" onclick="removeMistakeItem(${i})" class="text-rose-600 font-bold px-1">×</button>
+        </div>`;
+      }).join('');
+    }
+
+    function removeMistakeItem(idx) {
+      sessionMistakeItems.splice(idx, 1);
+      renderSessionMistakeList();
+    }
+
+    function addMistakeRowManual() {
+      const { surah, ayah } = getCurrentSurahAndAyah();
+      if (sessionPillar === 'Mutqin') {
+        openMutqinMistakeModal(surah, ayah);
+      } else {
+        const aInput = prompt(`Nomor ayat di ${surah} yang salah/lupa:`, String(ayah));
+        if (!aInput) return;
+        sessionMistakeItems.push({ surah, ayah: parseInt(aInput, 10) || ayah, type: 'Salah/Lupa' });
+        renderSessionMistakeList();
+      }
+    }
+
+    function openMutqinMistakeModal(surah, ayah) {
+      // Auto-pause mic agar suara gumaman tidak menambah hitungan salah
+      if (micOn && !micPausedForModal) {
+        micPausedForModal = true;
+        try { recognition?.stop(); } catch (_) {}
+      }
+      document.getElementById('mm-location-label').textContent = `Lokasi: ${surah} Ayat ${ayah}`;
+      document.getElementById('mm-similar-box').classList.add('hidden');
+      const simSel = document.getElementById('mm-sim-surah');
+      if (simSel && !simSel.options.length) {
+        simSel.innerHTML = SURAHS.map(([no, name]) => `<option value="QS. ${name}">${no}. ${name}</option>`).join('');
+      }
+      document.getElementById('mm-sim-ayah').value = '';
+      document.getElementById('mutqin-mistake-modal').classList.remove('hidden');
+    }
+
+    function closeMutqinMistakeModalAndResumeMic() {
+      document.getElementById('mutqin-mistake-modal').classList.add('hidden');
+      if (micPausedForModal) {
+        micPausedForModal = false;
+        try { recognition?.start(); } catch (_) {}
+      }
+    }
+
+    function selectMutqinReason(reason) {
+      if (reason === 'Ayat Mirip') {
+        document.getElementById('mm-similar-box').classList.remove('hidden');
+        return;
+      }
+      const { surah, ayah } = getCurrentSurahAndAyah();
+      sessionMistakeItems.push({ surah, ayah, type: reason });
+      renderSessionMistakeList();
+      closeMutqinMistakeModalAndResumeMic();
+    }
+
+    function confirmMutqinSimilar() {
+      const { surah, ayah } = getCurrentSurahAndAyah();
+      const simSurah = document.getElementById('mm-sim-surah').value;
+      const simAyah = parseInt(document.getElementById('mm-sim-ayah').value, 10) || 1;
+      sessionMistakeItems.push({ surah, ayah, type: 'Ayat Mirip', similar_surah: simSurah, similar_ayah: simAyah });
+      renderSessionMistakeList();
+      closeMutqinMistakeModalAndResumeMic();
+    }
+
+    function dismissMutqinMistakeAsFalseAlarm() {
+      if (sessionMistakes > 0) sessionMistakes--;
+      updateSessionMetrics();
+      closeMutqinMistakeModalAndResumeMic();
+    }
+
+    async function savePillarNotesToLastLog() {
+      if (!lastSavedLogId) return showToast('Belum ada setoran sesi ini yang tersimpan. Mulai & matikan Mic dulu.', true);
+      const extraNotes = document.getElementById('session-notes').value.trim();
+      const detailText = sessionMistakeItems.map(m => {
+        const sim = m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah})` : '';
+        return `${m.surah}:${m.ayah} [${m.type}${sim}]`;
+      }).join('; ');
+      const totalMistakes = Math.max(sessionMistakes, sessionMistakeItems.length);
+      const newQuality = totalMistakes <= 2 ? 'Hijau' : (totalMistakes <= 5 ? 'Kuning' : 'Merah');
+      const finalNotes = [detailText, extraNotes].filter(Boolean).join(' | ');
+      const { error } = await sb.from('tahfizh_logs').update({
+        mistakes_count: totalMistakes,
+        quality: newQuality,
+        notes: finalNotes || '-'
+      }).eq('id', lastSavedLogId);
+      if (error) return showToast('Gagal update catatan: ' + error.message, true);
+      showToast('Catatan evaluasi berhasil disimpan!');
+      await fetchUserLogs(); updateDashboardUI();
+    }
+    function toggleReverseKaraoke() {
+      reverseKaraoke = !reverseKaraoke;
+      const btn = document.getElementById('btn-rk');
+      document.getElementById('icon-eye-open').classList.toggle('hidden', reverseKaraoke);
+      document.getElementById('icon-eye-off').classList.toggle('hidden', !reverseKaraoke);
+      btn.className = reverseKaraoke
+        ? 'px-2.5 py-1 rounded-lg bg-teal-600 text-white flex items-center justify-center'
+        : 'px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center';
+      renderPage(pageCache[currentPage]);
+    }
+    function normalizeArabic(text) {
+      return (text || '')
+        .replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u06E5\u06E6]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/[ؤئ]/g, 'ء')
+        .replace(/[٠-٩0-9۞۝]/g, '')
+        .replace(/[^\u0621-\u064A\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isNonWordToken(text) {
+      return normalizeArabic(text).length === 0;
+    }
+
+    function advancePastNonWords() {
+      while (cursorIdx < flatWords.length && isNonWordToken(flatWords[cursorIdx].word)) {
+        revealed.add(cursorIdx);
+        cursorIdx++;
+      }
+    }
+
+    function wordsRoughMatch(spoken, target) {
+      const a = normalizeArabic(spoken).replace(/\s+/g, '');
+      const b = normalizeArabic(target).replace(/\s+/g, '');
+      if (!a || !b) return false;
+      if (a === b) return true;
+      // Toleransi alif kecil / huruf mad (misal: الرحمن vs الرحمان)
+      const aNoAlif = a.replace(/ا/g, '');
+      const bNoAlif = b.replace(/ا/g, '');
+      if (aNoAlif.length >= 2 && aNoAlif === bNoAlif) return true;
+      // Toleransi substring untuk kata cukup panjang
+      if (a.length >= 3 && b.length >= 3 && (a.includes(b) || b.includes(a))) return true;
+      // Levenshtein sederhana: toleransi 1 huruf beda untuk kata >= 4 huruf
+      if (Math.min(a.length, b.length) >= 4 && Math.abs(a.length - b.length) <= 1) {
+        let diff = 0;
+        const len = Math.max(a.length, b.length);
+        let i = 0, j = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] === b[j]) { i++; j++; }
+          else {
+            diff++;
+            if (diff > 1) return false;
+            if (a.length > b.length) i++;
+            else if (b.length > a.length) j++;
+            else { i++; j++; }
+          }
+        }
+        return diff + (a.length - i) + (b.length - j) <= 1;
+      }
+      return false;
+    }
+    async function loadQPC2Page(pageNum, preserveSession = false, targetSurahNo = null) {
+      if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
+      targetSurahStartNo = targetSurahNo || null;
+      const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
+      currentPage = p;
+      document.getElementById('page-input').value = String(p);
+      syncSurahDropdown(p);
+      const linesEl = document.getElementById('mushaf-lines');
+      if (!pageCache[p]) {
+        try {
+          const res = await fetch(`${DATA_DIR}page-${pad3(p)}.json`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('404');
+          pageCache[p] = await res.json();
+        } catch {
+          linesEl.innerHTML = `<div class="text-center text-xs text-rose-700 py-6 font-sans" dir="ltr">Gagal memuat <b>${DATA_DIR}page-${pad3(p)}.json</b></div>`;
+          return;
+        }
+      }
+      revealed.clear(); peeking.clear(); cursorIdx = 0;
+      if (!preserveSession) {
+        sessionRepeat = 1;
+        sessionMistakes = 0;
+        sessionPeeks = 0;
+        sessionStartPage = p;
+        sessionTotalRevealed = 0;
+        sessionPagesCompleted = 0;
+        hasUnsavedProgress = false;
+      }
+      updateSessionMetrics();
+      renderPage(pageCache[p]);
+      // Pre-prepare halaman berikutnya di background agar transisi & pencocokan instan
+      const nextP = p + 1;
+      if (nextP <= 604 && !pageCache[nextP]) {
+        fetch(`${DATA_DIR}page-${pad3(nextP)}.json`, { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(j => { if (j) pageCache[nextP] = j; })
+          .catch(() => {});
+      }
+      // Sinkronkan juga kamus kata aktif (word index) untuk pencocokan cepat
+      prepareActivePageIndex();
+    }
+
+    let activePageNormalizedWords = [];
+    function prepareActivePageIndex() {
+      activePageNormalizedWords = flatWords.map(w => ({
+        idx: w.idx,
+        norm: normalizeArabic(w.word).replace(/\s+/g, ''),
+        ayah: (w.location || '').split(':')[1] || ''
+      }));
+    }
+    function updateSessionMetrics() {
+      document.getElementById('m-repeat').textContent = `Putaran: ${sessionRepeat}x`;
+      document.getElementById('m-mistake').textContent = `Salah: ${sessionMistakes}`;
+      document.getElementById('m-peek').textContent = `Intip: ${sessionPeeks}`;
+    }
+    function renderPage(doc, flashIdx = -1) {
+      const linesEl = document.getElementById('mushaf-lines');
+      if (!doc || !Array.isArray(doc.lines)) return;
+      flatWords = [];
+      const isCentered = currentPage === 1 || currentPage === 2;
+      linesEl.innerHTML = '';
+      doc.lines.forEach(row => {
+        if (row.type === 'surah-header') {
+          const h = document.createElement('div');
+          h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900';
+          h.textContent = row.text || `سورة ${row.surah || ''}`;
+          linesEl.appendChild(h); return;
+        }
+        if (row.type === 'basmala') {
+          const b = document.createElement('div');
+          b.className = 'basmallah-row font-arabic';
+          b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+          linesEl.appendChild(b); return;
+        }
+        const lineDiv = document.createElement('div');
+        lineDiv.className = `mushaf-line font-arabic ${isCentered ? 'center-line' : ''}`;
+        (Array.isArray(row.words) ? row.words : []).forEach(w => {
+          const idx = flatWords.length, wordText = w.word || '';
+          flatWords.push({ idx, word: wordText, location: w.location || '' });
+          const sp = document.createElement('span');
+          const isHidden = reverseKaraoke && !revealed.has(idx) && !peeking.has(idx);
+          sp.className = ['word-chip', isHidden ? 'hidden-word' : '', peeking.has(idx) ? 'peeking' : '', reverseKaraoke && idx === cursorIdx ? 'cursor-active' : '', idx === flashIdx ? 'revealed-flash' : ''].filter(Boolean).join(' ');
+          sp.textContent = wordText;
+          sp.onclick = () => { cursorIdx = idx; if (reverseKaraoke) revealed.add(idx); renderPage(doc, idx); };
+          lineDiv.appendChild(sp);
+        });
+        linesEl.appendChild(lineDiv);
+      });
+      // Jika user memilih surat yang mulai di tengah halaman,
+      // semua ayat sebelumnya langsung terbuka (tidak disembunyikan) & kursor langsung lompat ke awal surat tersebut.
+      if (targetSurahStartNo && flatWords.length > 0) {
+        const prefix = `${targetSurahStartNo}:`;
+        const jumpIdx = flatWords.findIndex(w => (w.location || '').startsWith(prefix));
+        if (jumpIdx > 0) {
+          for (let k = 0; k < jumpIdx; k++) {
+            revealed.add(k); // terbuka agar jelas, tidak dihitung ke sessionTotalRevealed
+          }
+          cursorIdx = jumpIdx;
+        }
+        targetSurahStartNo = null;
+        // Re-render class hidden-word pada elemen DOM yang sudah dibuat
+        const chips = linesEl.querySelectorAll('.word-chip');
+        chips.forEach((chip, i) => {
+          const isHidden = reverseKaraoke && !revealed.has(i) && !peeking.has(i);
+          chip.classList.toggle('hidden-word', isHidden);
+          chip.classList.toggle('cursor-active', reverseKaraoke && i === cursorIdx);
+        });
+      }
+      document.getElementById('meta-page').textContent = `Hal. ${currentPage} / 604`;
+      document.getElementById('progress-label').textContent = `${revealed.size} / ${flatWords.length} kata`;
+      const active = flatWords[cursorIdx];
+      document.getElementById('active-loc').textContent = active ? (active.location || `#${active.idx + 1}`) : 'Selesai';
+      prepareActivePageIndex();
+    }
+    function revealCurrent() {
+      if (!reverseKaraoke) return showToast('Aktifkan mode sembunyi (ikon mata) dulu');
+      if (cursorIdx >= flatWords.length) return showToast('Halaman selesai');
+      const idx = cursorIdx; revealed.add(idx); cursorIdx = Math.min(flatWords.length, cursorIdx + 1);
+      renderPage(pageCache[currentPage], idx);
+    }
+    function peekCurrent() {
+      if (!reverseKaraoke) return showToast('Semua kata sudah terlihat');
+      if (cursorIdx >= flatWords.length) return;
+      sessionPeeks++; const idx = cursorIdx; peeking.add(idx); updateSessionMetrics(); renderPage(pageCache[currentPage]);
+      setTimeout(() => { peeking.delete(idx); renderPage(pageCache[currentPage]); }, 2500);
+    }
+    function resetPage(inc = false) {
+      if (inc) sessionRepeat++; revealed.clear(); peeking.clear(); cursorIdx = 0; updateSessionMetrics(); renderPage(pageCache[currentPage]);
+    }
+    const COMMON_SHORT_WORDS = new Set(['من','في','لا','ما','علي','الي','عن','ان','هو','هي','هم','كم','بما','لما','الله','قال','كان','ولا','وما','اذا','قد','بل','ثم','او','ام','يا','كل','غير','بعد','قبل','بين','عند','لهم','لنا','لكم','عليهم','فيه','فيها','منها','منه']);
+
+    // Kamus alias khusus 14 kombinasi Huruf Muqatha'ah / Fawatihussuwar
+    const MUQATHAAH_ALIASES = {
+      'الم': ['الم', 'الف لام ميم', 'الف لام', 'لام ميم', 'الميم', 'الفلامميم'],
+      'المص': ['المص', 'الف لام ميم صاد', 'الف لام ميم ص', 'الميم صاد', 'الفلامميمصاد'],
+      'الر': ['الر', 'الف لام را', 'الف لام راء', 'لام را', 'الفلامرا'],
+      'المر': ['المر', 'الف لام ميم را', 'الف لام ميم راء', 'الفلامميمرا'],
+      'كهيعص': ['كهيعص', 'كاف ها يا عين صاد', 'كاف هاء يا عين صاد', 'عين صاد'],
+      'طه': ['طه', 'طا ها', 'طاها', 'طاء هاء'],
+      'طسم': ['طسم', 'طا سين ميم', 'طاسين ميم', 'طاسينميم', 'سين ميم'],
+      'طس': ['طس', 'طا سين', 'طاسين', 'طاء سين'],
+      'يس': ['يس', 'يا سين', 'ياسين', 'ياء سين'],
+      'ص': ['ص', 'صاد', 'صا'],
+      'حم': ['حم', 'حا ميم', 'حاميم', 'حاء ميم'],
+      'عسق': ['عسق', 'عين سين قاف', 'عينسينقاف'],
+      'ق': ['ق', 'قاف'],
+      'ن': ['ن', 'نون']
+    };
+
+    const MUQATHAAH_LATIN_ALIASES = {
+      'الم': ['alif lam mim', 'alif', 'lam mim', 'ilm', 'alm', 'aliflaam'],
+      'المص': ['alif lam mim sad', 'alif lam mim shod', 'alms'],
+      'الر': ['alif lam ra', 'alif lam ro', 'alr'],
+      'المر': ['alif lam mim ra', 'alif lam mim ro', 'almr'],
+      'كهيعص': ['kaf ha ya ain sad', 'kaf ha ya ain shod'],
+      'طه': ['taha', 'toha', 'ta ha'],
+      'طسم': ['ta sin mim', 'tosin mim'],
+      'طس': ['ta sin', 'tosin'],
+      'يس': ['yasin', 'ya sin', 'yaasiin'],
+      'ص': ['sad', 'shod', 'saad'],
+      'حم': ['ha mim', 'hamim'],
+      'عسق': ['ain sin qaf', 'ain sin qof'],
+      'ق': ['qaf', 'qof', 'qaaf'],
+      'ن': ['nun', 'noon']
+    };
+
+    function matchMuqathaah(rawPhrase, targetWord) {
+      const targetKey = normalizeArabic(targetWord).replace(/\s+/g, '');
+      const aliases = MUQATHAAH_ALIASES[targetKey];
+      const latinAliases = MUQATHAAH_LATIN_ALIASES[targetKey] || [];
+      if (!aliases && !latinAliases.length) return false;
+
+      const spokenNorm = normalizeArabic(rawPhrase);
+      const spokenTight = spokenNorm.replace(/\s+/g, '');
+      if (spokenNorm && aliases) {
+        if (aliases.some(alias => {
+          const aNorm = normalizeArabic(alias);
+          const aTight = aNorm.replace(/\s+/g, '');
+          return spokenNorm.includes(aNorm) || spokenTight.includes(aTight);
+        })) return true;
+      }
+
+      const lowerRaw = (rawPhrase || '').toLowerCase().trim();
+      if (lowerRaw && latinAliases.length) {
+        return latinAliases.some(la => lowerRaw.includes(la));
+      }
+      return false;
+    }
+
+    let lastInterimWordsCount = 0;
+
+    function isShortOrCommon(word) {
+      const clean = normalizeArabic(word).replace(/\s+/g, '');
+      return clean.length <= 3 || COMMON_SHORT_WORDS.has(clean);
+    }
+
+    function checkAndTriggerAutoNextPage() {
+      advancePastNonWords();
+      if (flatWords.length > 0 && cursorIdx >= flatWords.length) {
+        sessionPagesCompleted++;
+        if (currentPage < 604 && !autoAdvanceTimer) {
+          // Silent auto-next: tanpa toast pengganggu, jeda singkat ~700ms agar mata nyaman
+          autoAdvanceTimer = setTimeout(() => {
+            autoAdvanceTimer = null;
+            loadQPC2Page(currentPage + 1, true);
+          }, 700);
+        }
+      }
+    }
+
+    function evaluateInput(raw, isInterim = false) {
+      advancePastNonWords();
+      if (cursorIdx >= flatWords.length) return;
+      const cleanPhrase = normalizeArabic(raw);
+      if (!cleanPhrase) return;
+
+      // Cek khusus Huruf Muqatha'ah / Fawatihussuwar (misal: "الف لام ميم" -> "الم")
+      if (matchMuqathaah(cleanPhrase, flatWords[cursorIdx].word)) {
+        const doneIdx = cursorIdx;
+        revealed.add(cursorIdx);
+        sessionTotalRevealed++;
+        hasUnsavedProgress = true;
+        cursorIdx++;
+        lastInterimWordsCount = 0;
+        advancePastNonWords();
+        renderPage(pageCache[currentPage], doneIdx);
+        updateVoiceMonitor('');
+        checkAndTriggerAutoNextPage();
+        return;
+      }
+
+      const tokens = cleanPhrase.split(' ').filter(Boolean);
+      if (!tokens.length) return;
+
+      // Deduplication: untuk interim, mulai dari kata baru agar kata kembar (misal: "الرحيم" di Al-Fatihah 1)
+      // tidak terpakai ulang untuk melompat ke ayat berikutnya (Al-Fatihah 3).
+      let startIdx = 0;
+      if (isInterim && tokens.length > lastInterimWordsCount) {
+        startIdx = Math.max(0, lastInterimWordsCount);
+      }
+
+      let matchedCount = 0;
+      let lastMatchedIdx = -1;
+
+      for (let t = startIdx; t < tokens.length; t++) {
+        advancePastNonWords();
+        if (cursorIdx >= flatWords.length) break;
+        const tok = tokens[t];
+
+        // 1. Cek posisi TEPAT di cursorIdx (wajib untuk interim agar anti-spoiler)
+        if (wordsRoughMatch(tok, flatWords[cursorIdx].word)) {
+          if (!revealed.has(cursorIdx)) {
+            revealed.add(cursorIdx);
+            sessionTotalRevealed++;
+            hasUnsavedProgress = true;
+          }
+          lastMatchedIdx = cursorIdx;
+          cursorIdx++;
+          matchedCount++;
+          continue;
+        }
+
+        // 2. Jika INTERIM: dilarang lompat (0 lookahead)
+        if (isInterim) continue;
+
+        // 3. Jika FINAL (catch-up saat STT telat menangkap bacaan):
+        // Dibatasi maksimal 5 kata (~1 baris Mushaf) agar tidak mengejar terlalu jauh/telat.
+        // TETAP WAJIB konfirmasi minimal 2 kata berurutan jika lompat > 1 kata (anti-spoiler).
+        const nextTok = tokens[t + 1] || null;
+        let foundAt = -1;
+        const maxCatchUp = 5;
+
+        for (let step = 1; step <= maxCatchUp && (cursorIdx + step) < flatWords.length; step++) {
+          const candIdx = cursorIdx + step;
+          if (isNonWordToken(flatWords[candIdx].word)) continue;
+          if (!wordsRoughMatch(tok, flatWords[candIdx].word)) continue;
+
+          if (step === 1) {
+            foundAt = candIdx;
+            break;
+          }
+          // step > 1: WAJIB cocok pasangan 2 kata berurutan (anti-spoiler)
+          if (nextTok) {
+            let nextCandIdx = candIdx + 1;
+            while (nextCandIdx < flatWords.length && isNonWordToken(flatWords[nextCandIdx].word)) {
+              nextCandIdx++;
+            }
+            if (nextCandIdx < flatWords.length && wordsRoughMatch(nextTok, flatWords[nextCandIdx].word)) {
+              foundAt = candIdx;
+              break;
+            }
+          }
+        }
+
+        if (foundAt !== -1) {
+          for (let k = cursorIdx; k <= foundAt; k++) {
+            if (!revealed.has(k)) {
+              revealed.add(k);
+              sessionTotalRevealed++;
+              hasUnsavedProgress = true;
+            }
+          }
+          lastMatchedIdx = foundAt;
+          cursorIdx = foundAt + 1;
+          matchedCount++;
+        }
+      }
+
+      lastInterimWordsCount = isInterim ? tokens.length : 0;
+      advancePastNonWords();
+
+      if (matchedCount > 0) {
+        renderPage(pageCache[currentPage], lastMatchedIdx);
+        if (!isInterim) {
+          updateVoiceMonitor('');
+        }
+        checkAndTriggerAutoNextPage();
+      } else if (!isInterim) {
+        sessionMistakes++;
+        updateSessionMetrics();
+        updateVoiceMonitor('');
+        if (sessionPillar === 'Mutqin' && reverseKaraoke) {
+          const { surah, ayah } = getCurrentSurahAndAyah();
+          openMutqinMistakeModal(surah, ayah);
+        }
+      }
+    }
+
+    // MIC STT (SWEET SPOT + AUTO-SAVE SAAT MIC MATI)
+    function toggleMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('btn-mic');
+      const st = document.getElementById('stt-status');
+      if (micOn) {
+        micStopRequested = true;
+        micOn = false;
+        try { recognition?.stop(); } catch (_) {}
+        btn.textContent = '🎙️ Mic';
+        st.textContent = 'Menyimpan sesi...';
+        autoSaveSessionIfNeeded('stop');
+        return;
+      }
+      if (!SR) {
+        st.textContent = 'Browser tidak mendukung STT (pakai Chrome/Edge)';
+        return showToast('Gunakan Google Chrome atau Microsoft Edge untuk fitur Mic STT.', true);
+      }
+      try {
+        micStopRequested = false;
+        if (!hasUnsavedProgress) {
+          sessionStartPage = currentPage;
+          sessionTotalRevealed = 0;
+          sessionPagesCompleted = 0;
+        }
+        let micRestartCount = 0;
+        const startRecognitionInstance = () => {
+          const rec = new SR();
+          rec.lang = 'ar-SA';
+          rec.continuous = false; // Lebih responsif & minim lag dibanding sesi panjang
+          rec.interimResults = true;
+          rec.onstart = () => {
+            micOn = true;
+            btn.textContent = '⏹️ Stop';
+            st.textContent = 'Mendengarkan (ar-SA)...';
+          };
+          rec.onresult = (e) => {
+            const last = e.results[e.results.length - 1];
+            const transcript = (last[0].transcript || '').trim();
+            // Cek fallback Huruf Muqatha'ah Latin sebelum membuang teks non-Arab
+            if (flatWords[cursorIdx] && matchMuqathaah(transcript, flatWords[cursorIdx].word)) {
+              const doneIdx = cursorIdx;
+              revealed.add(cursorIdx);
+              sessionTotalRevealed++;
+              hasUnsavedProgress = true;
+              cursorIdx++;
+              lastInterimWordsCount = 0;
+              advancePastNonWords();
+              renderPage(pageCache[currentPage], doneIdx);
+              updateVoiceMonitor('');
+              checkAndTriggerAutoNextPage();
+              return;
+            }
+            const arabicOnly = normalizeArabic(transcript);
+            if (!arabicOnly) {
+              if (transcript) {
+                updateVoiceMonitor(transcript, true);
+                resolveNonArabicWithAI(transcript);
+              }
+              return;
+            }
+            aiFallbackStreak = 0;
+            updateVoiceMonitor(arabicOnly, false);
+            evaluateInput(arabicOnly, !last.isFinal);
+            if (last.isFinal) {
+              lastInterimWordsCount = 0;
+            }
+          };
+          rec.onerror = (event) => {
+            const err = event.error || 'unknown';
+            if (err === 'not-allowed' || err === 'permission-denied') {
+              st.textContent = 'Izin mikrofon ditolak browser';
+              showToast('Klik ikon gembok di address bar lalu izinkan Mikrofon.', true);
+              micOn = false;
+              btn.textContent = '🎙️ Mic';
+              autoSaveSessionIfNeeded('error');
+              return;
+            }
+            if (err === 'no-speech' || err === 'aborted' || err === 'network') {
+              if (micOn && !micStopRequested && !micPausedForModal) return;
+            }
+            st.textContent = `Mic error: ${err}`;
+            micOn = false;
+            btn.textContent = '🎙️ Mic';
+            autoSaveSessionIfNeeded('error');
+          };
+          rec.onend = () => {
+            if (micPausedForModal) return;
+            if (micOn && !micStopRequested) {
+              micRestartCount++;
+              lastInterimWordsCount = 0;
+              const delay = micRestartCount > 40 ? 450 : 120;
+              st.textContent = 'Menyegarkan Mic...';
+              setTimeout(() => {
+                if (micOn && !micStopRequested && !micPausedForModal) {
+                  try { startRecognitionInstance(); } catch (_) {}
+                }
+              }, delay);
+              return;
+            }
+            if (micOn) {
+              micOn = false;
+              btn.textContent = '🎙️ Mic';
+              st.textContent = 'Mic berhenti';
+              if (!micStopRequested) {
+                autoSaveSessionIfNeeded('disconnect');
+              }
+            }
+          };
+          recognition = rec;
+          rec.start();
+        };
+        startRecognitionInstance();
+      } catch (err) {
+        micOn = false;
+        btn.textContent = '🎙️ Mic';
+        st.textContent = 'Gagal memulai Mic';
+        showToast('Pastikan dibuka via Live Server (http://localhost) atau HTTPS.', true);
+      }
+    }
+
+    async function autoSaveSessionIfNeeded(reason = 'auto') {
+      const st = document.getElementById('stt-status');
+      // Anti-spam: hanya simpan jika minimal 3 kata terbuka atau ada halaman selesai
+      if (!currentUser || !hasUnsavedProgress || (sessionTotalRevealed < 3 && sessionPagesCompleted === 0)) {
+        if (st && reason !== 'error') st.textContent = 'Mic OFF';
+        return;
+      }
+      await commitMurajaahToCloud(true);
+      if (st) st.textContent = 'Tersimpan otomatis ke Cloud';
+    }
+
+    async function commitMurajaahToCloud(isAuto = false) {
+      if (!currentUser) return showToast("Silakan login dulu", true);
+      const coverage = flatWords.length ? (revealed.size / flatWords.length) : 0;
+      if (!isAuto && reverseKaraoke && sessionTotalRevealed < 3 && coverage < 0.05) {
+        return showToast("Baca minimal 3 kata dulu sebelum menyimpan (anti-cheat).", true);
+      }
+
+      const pStart = Math.min(sessionStartPage, currentPage);
+      const pEnd = Math.max(sessionStartPage, currentPage);
+      const pageRangeLabel = pStart === pEnd ? `Hal ${pStart}` : `Hal ${pStart}–${pEnd}`;
+
+      const surahSel = document.getElementById('surah-select');
+      const surahLabel = surahSel.options[surahSel.selectedIndex]?.text || pageRangeLabel;
+      const extraNotes = document.getElementById('session-notes').value.trim();
+      const juzEst = Math.min(30, Math.max(1, Math.ceil(pEnd / 20)));
+      const autoQuality = sessionMistakes <= 2 ? 'Hijau' : (sessionMistakes <= 5 ? 'Kuning' : 'Merah');
+      const totalPortion = parseFloat(Math.max(0.05, sessionPagesCompleted + (sessionPagesCompleted > 0 ? (revealed.size / Math.max(1, flatWords.length)) : coverage)).toFixed(2));
+      const autoSummary = `Otomatis (${isAuto ? 'Auto-Save' : 'Manual'}): ${pageRangeLabel}, Putaran ${sessionRepeat}x, Salah ${sessionMistakes}, Intip ${sessionPeeks}`;
+
+      const { data: inserted, error } = await sb.from('tahfizh_logs').insert([{
+        user_id: currentUser.id,
+        pillar: sessionPillar,
+        surah: `QS. ${surahLabel.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '')}`,
+        juz: juzEst,
+        page: pEnd,
+        page_start: pStart,
+        page_end: pEnd,
+        portion_value: totalPortion,
+        repetition_count: sessionRepeat,
+        mistakes_count: sessionMistakes,
+        quality: autoQuality,
+        notes: extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary
+      }]).select();
+      if (error) {
+        return showToast("Gagal simpan: " + error.message, true);
+      }
+      if (inserted && inserted[0]?.id) lastSavedLogId = inserted[0].id;
+      hasUnsavedProgress = false;
+      sessionStartPage = currentPage;
+      sessionTotalRevealed = 0;
+      sessionPagesCompleted = 0;
+      document.getElementById('session-notes').value = '';
+      if (!isAuto) showToast("Setoran terverifikasi berhasil disimpan!");
+      await fetchUserLogs(); updateDashboardUI();
+    }
+
+    function switchTab(id, btn) {
+      const isAdmin = currentUser && (currentUser.role === 'admin' || currentUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+      if (id === 'tab-admin' && !isAdmin) return showToast("Akses khusus Admin!", true);
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      const hdr = document.getElementById('app-profile-header');
+      if (hdr) hdr.classList.toggle('hidden', id === 'tab-murajaah');
+      document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('text-teal-600', 'font-bold'); b.classList.add('text-slate-400', 'font-medium'); });
+      btn.classList.remove('text-slate-400', 'font-medium'); btn.classList.add('text-teal-600', 'font-bold');
+      if (id === 'tab-stats') setTimeout(() => renderPeriodicStats(), 80);
+      else if (id === 'tab-mutqin') renderMutqinMilestones();
+    }
+
+    function exportCSV() {
+      if (!userLogs.length) return showToast("Belum ada data", true);
+      let csv = 'Tanggal,Pilar,Surat,Halaman,Juz,Kualitas,Catatan\n';
+      userLogs.forEach(l => { csv += `"${new Date(l.created_at).toLocaleDateString('id-ID')}","${l.pillar}","${l.surah || '-'}","${l.page || '-'}","${l.juz || '-'}","${l.quality || '-'}","${(l.notes || '').replace(/"/g, '""')}"\n`; });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Rekap_Tahfizh_${currentUser?.full_name || 'santri'}.csv`; a.click();
+    }
+
+    function exportPDF() {
+      if (!userLogs.length) return showToast("Belum ada data", true);
+      const { jsPDF } = window.jspdf; const doc = new jsPDF();
+      doc.setFontSize(14); doc.text("Laporan Progres Tahfizh Mudawamah", 14, 18);
+      let y = 30; userLogs.forEach((l, i) => { if (y > 275) { doc.addPage(); y = 20; } doc.setFontSize(8.5); doc.text(`${i + 1}. [${l.pillar}] ${l.surah || ('Juz ' + l.juz)} - Hal ${l.page || '-'} (${l.quality || '-'})`, 14, y); y += 5.5; });
+      doc.save(`Rapor_Tahfizh_${currentUser?.full_name || 'santri'}.pdf`);
+    }
+    // Konfigurasi internal/proxy AI Hybrid (tanpa tab API key di UI pengguna)
+    const AI_PROXY_ENDPOINT = ''; // Isi bila memakai serverless proxy (mis. '/api/murajaah-fallback')
+    let aiKeyIdx = 0;
+    let aiFallbackStreak = 0;
+    let aiCooldownUntil = 0;
+    let lastAiAnchor = { page: 1, surahNo: 1, ayah: 1, wordIdx: 0, ts: 0 };
+
+    function getAiConfig() {
+      return {
+        proxyEndpoint: AI_PROXY_ENDPOINT,
+        geminiKeys: '',
+        groqKey: '',
+        fallbackEnabled: Boolean(AI_PROXY_ENDPOINT),
+        cooldownSec: 8
+      };
+    }
+
+    async function resolveNonArabicWithAI(transcript) {
+      const cfg = getAiConfig();
+      if (!cfg.fallbackEnabled || !cfg.proxyEndpoint) return;
+
+      aiFallbackStreak++;
+      const now = Date.now();
+      if (aiFallbackStreak < 2 || now < aiCooldownUntil) return;
+      aiCooldownUntil = now + (cfg.cooldownSec * 1000);
+      aiFallbackStreak = 0;
+
+      const snippet = flatWords
+        .slice(Math.max(0, cursorIdx - 2), Math.min(flatWords.length, cursorIdx + 18))
+        .map(w => `${w.idx}:${w.word}`)
+        .join(' ');
+
+      try {
+        const res = await fetch(cfg.proxyEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            transcript,
+            page: currentPage,
+            cursorIdx,
+            anchor: lastAiAnchor,
+            snippet
+          })
+        });
+        if (!res.ok) return;
+        const parsed = await res.json();
+        if (typeof parsed?.matchedWordIdx === 'number' && (parsed.confidence || 0) >= 0.65) {
+          const target = Math.max(cursorIdx, Math.min(flatWords.length - 1, parsed.matchedWordIdx));
+          if (target - cursorIdx <= 10) {
+            for (let k = cursorIdx; k <= target; k++) {
+              revealed.add(k);
+              sessionTotalRevealed++;
+              hasUnsavedProgress = true;
+            }
+            cursorIdx = target + 1;
+            const loc = (flatWords[target]?.location || '').split(':');
+            lastAiAnchor = {
+              page: currentPage,
+              surahNo: Number(loc[0]) || 1,
+              ayah: Number(loc[1]) || 1,
+              wordIdx: target,
+              ts: Date.now()
+            };
+            renderPage(pageCache[currentPage], target);
+          }
+        }
+      } catch (_) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      populateSurahDropdown();
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) await loadUserProfile(session.user);
+    });
+</script>
+
+  <!-- MODAL KONFIRMASI SALAH MUTQIN -->
+  <div id="mutqin-mistake-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[360px] rounded-3xl shadow-2xl p-5 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div>
+          <h4 class="text-xs font-extrabold text-slate-800">Konfirmasi Titik Rawan</h4>
+          <p id="mm-location-label" class="text-[10px] text-teal-700 font-bold mt-0.5">Lokasi: -</p>
+        </div>
+        <span class="text-[9px] bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-bold">Mic Dijeda</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+        <button type="button" onclick="selectMutqinReason('Mandeg')" class="mm-reason-btn py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700">🔴 Mandeg</button>
+        <button type="button" onclick="selectMutqinReason('Ragu')" class="mm-reason-btn py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700">🟡 Ragu</button>
+        <button type="button" onclick="selectMutqinReason('Ayat Mirip')" class="mm-reason-btn py-2 rounded-xl border border-orange-200 bg-orange-50 text-orange-700">🟠 Mirip</button>
+      </div>
+      <div id="mm-similar-box" class="hidden bg-orange-50/70 border border-orange-200 rounded-2xl p-2.5 space-y-1.5">
+        <p class="text-[10px] font-bold text-orange-900">Mirip dengan hafalan sebelumnya:</p>
+        <div class="flex gap-1.5">
+          <select id="mm-sim-surah" class="flex-1 bg-white border border-orange-200 rounded-xl px-2 py-1 text-[10px] font-semibold"></select>
+          <input id="mm-sim-ayah" type="number" min="1" placeholder="Ayat" class="w-16 bg-white border border-orange-200 rounded-xl px-2 py-1 text-[10px] text-center font-bold">
+        </div>
+        <button type="button" onclick="confirmMutqinSimilar()" class="w-full bg-orange-600 text-white font-bold py-1.5 rounded-xl text-[10px]">Simpan Ayat Mirip</button>
+      </div>
+      <button type="button" onclick="dismissMutqinMistakeAsFalseAlarm()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-xl text-[11px]">
+        Abaikan / Bukan Salah (Lanjut Mic)
+      </button>
+    </div>
+  </div>
+
+</body>
+</html>
