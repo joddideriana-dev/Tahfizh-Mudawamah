@@ -1194,9 +1194,18 @@
     }
 
     function updateDashboardUI() {
-      const mutqinQualified = JUZ_RANGES.map(r => evaluateJuzMutqinStatus(r.juz, userLogs.filter(l => Number(l.juz) === r.juz))).filter(e => e.isMutqin || e.cloudRoundCount > 0);
-      document.getElementById('stat-combined-mutqin').textContent = `${mutqinQualified.length} / 30 Juz`;
-      document.getElementById('stat-mutqin-pages-sub').textContent = `${mutqinQualified.length * 20} / 604 Hal`;
+      const cloudMutqinLogs = userLogs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));
+      const cloudMutqinJuzSet = new Set(cloudMutqinLogs.map(l => Number(l.juz)));
+      const localMutqinQualified = JUZ_RANGES
+        .map(r => evaluateJuzMutqinStatus(r.juz, userLogs.filter(l => Number(l.juz) === r.juz)))
+        .filter(e => e.isMutqin);
+      const combinedMutqinSet = new Set([
+        ...Array.from(cloudMutqinJuzSet),
+        ...localMutqinQualified.map(e => Number(e.juz))
+      ]);
+      const mutqinCountTotal = combinedMutqinSet.size;
+      document.getElementById('stat-combined-mutqin').textContent = `${mutqinCountTotal} / 30 Juz`;
+      document.getElementById('stat-mutqin-pages-sub').textContent = `${mutqinCountTotal * 20} / 604 Hal`;
 
       const todayStr = new Date().toDateString();
       const todayLogs = userLogs.filter(l => new Date(l.created_at).toDateString() === todayStr);
@@ -1232,52 +1241,59 @@
     }
 
     function renderMutqinMilestones() {
-      const validLogs = userLogs.filter(l => l.juz && (l.pillar === 'Ulang 7 Hari' || l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));
+      const validMutqinLogs = userLogs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));
       const totalRoundsAll = JUZ_RANGES.reduce((acc, r) => acc + loadJuzCycleState(r.juz).completedRounds.length, 0);
-      document.getElementById('mutqin-cumulative-rounds').textContent = `${Math.max(totalRoundsAll, validLogs.length)}x Setor`;
+      document.getElementById('mutqin-cumulative-rounds').textContent = `${Math.max(totalRoundsAll, validMutqinLogs.length)}x Setor`;
 
-      const juzSet = new Set(validLogs.map(l => Number(l.juz)));
-      JUZ_RANGES.forEach(r => {
-        const st = loadJuzCycleState(r.juz);
-        if (st.coveredPages.length > 0 || st.completedRounds.length > 0) juzSet.add(r.juz);
+      const juzStats = {};
+      validMutqinLogs.forEach(l => {
+        const juz = Number(l.juz);
+        const time = new Date(l.created_at).getTime();
+        if (!juzStats[juz]) {
+          juzStats[juz] = { juz, firstTime: time, latestLog: l, count: 0 };
+        }
+        juzStats[juz].count++;
+        if (time < juzStats[juz].firstTime) juzStats[juz].firstTime = time;
+        if (time >= new Date(juzStats[juz].latestLog.created_at).getTime()) juzStats[juz].latestLog = l;
       });
 
-      const juzItems = Array.from(juzSet).sort((a, b) => a - b).map(juz => {
-        const logsForJuz = validLogs.filter(l => Number(l.juz) === juz);
-        return { ...evaluateJuzMutqinStatus(juz, logsForJuz), latestLog: logsForJuz[0] || null };
-      });
+      const juzItems = Object.values(juzStats)
+        .sort((a, b) => a.firstTime - b.firstTime)
+        .map(st => {
+          const logsForJuz = validMutqinLogs.filter(l => Number(l.juz) === st.juz);
+          const ev = evaluateJuzMutqinStatus(st.juz, logsForJuz);
+          return { ...ev, cloudCount: st.count, latestLog: st.latestLog, firstTime: st.firstTime };
+        });
 
-      const mutqinCount = juzItems.filter(i => i.isMutqin).length;
+      const mutqinCount = juzItems.length;
       document.getElementById('mutqin-summary-badge').textContent = `${mutqinCount} / 30 Juz`;
       document.getElementById('mutqin-total-count').textContent = `${mutqinCount} Juz`;
 
       const listContainer = document.getElementById('mutqin-milestone-list');
       listContainer.innerHTML = '';
       if (!juzItems.length) {
-        listContainer.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-5">Belum ada progres Juz di Ulang 7 Hari / Mutqin.</p>';
+        listContainer.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-5">Belum ada Juz yang disahkan lewat pilar Mutqin.</p>';
         document.getElementById('mutqin-avg-gap').textContent = '- Hari';
         return;
       }
 
       juzItems.forEach(item => {
-        const isQualifiedOrCloud = item.isMutqin || item.cloudRoundCount > 0;
         const statusBadge = item.isMutqin
-          ? `<span class="text-[9px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">✅ Mutqin</span>`
-          : (item.cloudRoundCount > 0
-              ? `<span class="text-[9px] bg-teal-50 text-teal-800 font-bold px-2 py-0.5 rounded-full border border-teal-200">☁️ ${item.cloudRoundCount}× Cloud</span>`
-              : `<span class="text-[9px] bg-amber-50 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-200">⏳ Belum Mutqin</span>`);
+          ? `<span class="text-[9px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">👑 Mutqin 7×</span>`
+          : `<span class="text-[9px] bg-teal-50 text-teal-800 font-bold px-2 py-0.5 rounded-full border border-teal-200">☁️ ${item.cloudCount}× Setor</span>`;
 
-        const pct = item.totalJuzPages ? Math.round((item.coveredCount / item.totalJuzPages) * 100) : 0;
-        const evalHTML = isQualifiedOrCloud
+        const mCount = item.latestLog?.mistakes_count || 0;
+        const evalHTML = item.isMutqin
           ? `<div class="mt-2 bg-emerald-50/90 border border-emerald-200 p-2 rounded-xl text-[10px] text-emerald-800 font-bold">🟢 ${item.statusLabel}</div>`
           : `<div class="mt-2 bg-amber-50/80 border border-amber-200 p-2 rounded-xl text-[10px] text-amber-900 space-y-1">
-              <div class="font-bold">⚠️ ${item.statusLabel}</div>
-              <div>Cicilan aktif: <b>${item.coveredCount}/${item.totalJuzPages} hal (${pct}%)</b>${item.startedDay ? ` • mulai ${item.startedDay}` : ''}</div>
+              <div class="font-bold">⚠️ Tercatat di Tracker (${item.cloudCount}× Cloud) • Siklus 7×: ${item.localRoundCount}/7</div>
+              <div>Kualitas terakhir: <b>${item.latestLog?.quality || '-'}</b> (${mCount} titik rawan)</div>
             </div>`;
 
+        const dateStr = new Date(item.firstTime).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
         const card = document.createElement('div');
         card.className = 'bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1.5';
-        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-teal-50 text-teal-800 px-1.5 py-0.5 rounded-full border border-teal-200">🔄 ${item.roundCount}/7 Putaran</span></div><p class="text-[10px] text-slate-400">Cloud: ${item.cloudRoundCount}× • Siklus lokal: ${item.localRoundCount}× (syarat 7× + Hijau)</p></div></div><div>${statusBadge}</div></div>${evalHTML}`;
+        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded-full border border-amber-200">🔄 ${item.cloudCount}× Cloud</span></div><p class="text-[10px] text-slate-400">Disahkan: ${dateStr}</p></div></div><div>${statusBadge}</div></div>${evalHTML}`;
         listContainer.appendChild(card);
       });
 
