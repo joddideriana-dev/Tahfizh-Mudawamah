@@ -63,30 +63,41 @@ export default async function handler(req, res) {
   try {
     const body = req.body || {};
 
-    // Mode 1: Fallback pencocokan transkrip non-Arab
+    // Mode 1: Fallback pencocokan kata di halaman aktif saja (tanpa pindah halaman)
     if (body.transcript) {
-      const sys = 'Balas HANYA JSON valid: {"matchedWordIdx":number|null,"confidence":number}. Cocokkan transkrip ke index kata snippet terdekat.';
+      const sys = 'Balas HANYA JSON valid: {"matchedWordIdx":number|null,"confidence":number}. Cocokkan transkrip ke index kata snippet pada halaman aktif saja.';
       const usr = `Transcript: ${body.transcript}\nCursor: ${body.cursorIdx}\nSnippet: ${body.snippet}`;
       const raw = (await callGroq(usr, sys)) || (await callGemini(usr, sys)) || "{}";
       const cleaned = String(raw).replace(/```json|```/g, "").trim();
       return res.status(200).json(JSON.parse(cleaned));
     }
 
-    // Mode 2: Kartu evaluasi pasca-sesi
-    const sys = "Anda asisten muraja'ah Al-Qur'an. Berikan catatan indikasi singkat (maks 2 kalimat, bahasa Indonesia, bukan vonis hukum/akustik).";
+    // Mode 2: Kartu Evaluasi & Saran Rencana Muraja'ah (Metode Mudawamah)
+    const sys = [
+      "Anda pendamping muraja'ah Al-Qur'an berdasarkan Panduan Tahfizh Metode Mudawamah (Pontren Izhharul Haq Garut).",
+      "Berikan output singkat dalam bahasa Indonesia (bukan vonis hukum/akustik):",
+      "1) Indikasi Sesi (maks 2 kalimat: waqaf/mad/titik rawan).",
+      "2) Rencana Berikutnya (mengacu aturan Mudawamah: 7 hari minimal 1 juz/hari; Kuning +3 hari -> 10 hari; Merah +3 hari lalu +4 hari -> 14 hari; jangan ziyadah juz baru sebelum juz aktif Hijau/Mutqin; pemeliharaan Mutqin berurutan 1 juz/hari untuk 1-10 juz, 2 juz/hari untuk 11-20 juz, 3 juz/hari untuk 21-30 juz; sertakan random start pada halaman lemah)."
+    ].join(" ");
+
     const usr = JSON.stringify({
       pillar: body.pillar,
       page: body.page,
+      juz: body.juz,
       surah: body.surah,
       ayah: body.ayah,
       mistakesCount: body.mistakesCount,
       peeksCount: body.peeksCount,
+      durationSec: body.durationSec,
+      mutqinJuzCount: body.mutqinJuzCount,
+      juzCycle: body.juzCycle || null,
       mistakes: body.mistakes || [],
     });
+
     const note =
       (await callGemini(usr, sys)) ||
       (await callGroq(usr, sys)) ||
-      "Tinjau kembali tanda waqaf dan panjang mad di titik rawan sesi ini.";
+      "Tinjau tanda waqaf & titik rawan sesi ini. Ikuti siklus 7 hari (Kuning +3 hari, Merah +3/+4 hari) dan utamakan penguatan halaman lemah sebelum ziyadah juz baru.";
 
     return res.status(200).json({ note });
   } catch (e) {
