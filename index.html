@@ -559,13 +559,35 @@
           </div>
 
           <div id="admin-sub-leaderboard" class="hidden space-y-3">
-            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-1.5">
-              <div class="flex items-center justify-between">
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
                 <h4 class="text-[11px] font-bold text-slate-700">Grafik Traffic Pengguna</h4>
                 <span class="text-[9px] text-teal-700 font-bold bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">Label: Nama</span>
               </div>
+              <div class="flex bg-slate-100 p-0.5 rounded-xl text-[9px] font-bold overflow-x-auto gap-0.5">
+                <button type="button" onclick="setAdminTrafficPeriod('day')" id="btn-adm-tr-day" class="flex-1 px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 whitespace-nowrap">Hari</button>
+                <button type="button" onclick="setAdminTrafficPeriod('week')" id="btn-adm-tr-week" class="flex-1 px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 whitespace-nowrap">Minggu</button>
+                <button type="button" onclick="setAdminTrafficPeriod('month')" id="btn-adm-tr-month" class="flex-1 px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 whitespace-nowrap">Bulan</button>
+                <button type="button" onclick="setAdminTrafficPeriod('year')" id="btn-adm-tr-year" class="flex-1 px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 whitespace-nowrap">Tahun</button>
+                <button type="button" onclick="setAdminTrafficPeriod('all')" id="btn-adm-tr-all" class="flex-1 px-2 py-1 rounded-lg bg-white text-teal-700 shadow-sm font-bold whitespace-nowrap">Semua</button>
+              </div>
               <div class="relative w-full h-52">
                 <canvas id="adminTrafficChart"></canvas>
+              </div>
+              <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table class="w-full text-[10px] text-left">
+                  <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                    <tr>
+                      <th class="py-1.5 px-2">Nama</th>
+                      <th class="py-1.5 px-2 text-center">Hari</th>
+                      <th class="py-1.5 px-2 text-center">Minggu</th>
+                      <th class="py-1.5 px-2 text-center">Bulan</th>
+                      <th class="py-1.5 px-2 text-center">Tahun</th>
+                      <th class="py-1.5 px-2 text-center">Semua</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-traffic-table-body" class="divide-y divide-slate-100"></tbody>
+                </table>
               </div>
             </div>
             <div class="flex justify-between items-center pt-1">
@@ -1485,8 +1507,24 @@
       await loadAdminData();
     }
 
+    let activeAdminTrafficPeriod = 'all';
+
+    function setAdminTrafficPeriod(period) {
+      activeAdminTrafficPeriod = period;
+      ['day', 'week', 'month', 'year', 'all'].forEach(p => {
+        const btn = document.getElementById(`btn-adm-tr-${p}`);
+        if (btn) {
+          btn.className = p === period
+            ? 'flex-1 px-2 py-1 rounded-lg bg-white text-teal-700 shadow-sm font-bold whitespace-nowrap'
+            : 'flex-1 px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 whitespace-nowrap';
+        }
+      });
+      renderAdminTrafficChartByName(allUsersData, allGlobalLogs);
+    }
+
     function renderAdminTrafficChartByName(profiles, logs) {
       const canvas = document.getElementById('adminTrafficChart');
+      const tbody = document.getElementById('admin-traffic-table-body');
       if (!canvas || typeof Chart === 'undefined') return;
 
       const nameByUserId = new Map();
@@ -1494,18 +1532,46 @@
         nameByUserId.set(p.id, (p.full_name || p.email || 'Santri').trim());
       });
 
+      const now = new Date();
+      const startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).getTime();
+      const startWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0).getTime();
+      const startMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0).getTime();
+      const startYear = new Date(now.getFullYear(), 0, 1, 0, 0, 0).getTime();
+
       const statsMap = new Map();
       (logs || []).forEach(log => {
         const uid = log.user_id;
         const labelName = nameByUserId.get(uid) || 'Santri';
-        const cur = statsMap.get(uid) || { name: labelName, sessions: 0 };
-        cur.sessions += 1;
+        const ts = new Date(log.created_at).getTime() || 0;
+        const cur = statsMap.get(uid) || { name: labelName, day: 0, week: 0, month: 0, year: 0, all: 0 };
+        cur.all += 1;
+        if (ts >= startYear) cur.year += 1;
+        if (ts >= startMonth) cur.month += 1;
+        if (ts >= startWeek) cur.week += 1;
+        if (ts >= startDay) cur.day += 1;
         statsMap.set(uid, cur);
       });
 
-      const ranked = Array.from(statsMap.values()).sort((a, b) => b.sessions - a.sessions).slice(0, 10);
-      const labels = ranked.map(r => r.name); // Grafik pakai NAMA PENGGUNA, bukan nomor HP
-      const counts = ranked.map(r => r.sessions);
+      const rankedAll = Array.from(statsMap.values()).sort((a, b) => b[activeAdminTrafficPeriod] - a[activeAdminTrafficPeriod] || b.all - a.all);
+      const rankedChart = rankedAll.slice(0, 10);
+
+      if (tbody) {
+        tbody.innerHTML = rankedAll.length
+          ? rankedAll.map(r => `
+              <tr>
+                <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">${r.name}</td>
+                <td class="py-1.5 px-2 text-center font-mono">${r.day}</td>
+                <td class="py-1.5 px-2 text-center font-mono">${r.week}</td>
+                <td class="py-1.5 px-2 text-center font-mono">${r.month}</td>
+                <td class="py-1.5 px-2 text-center font-mono">${r.year}</td>
+                <td class="py-1.5 px-2 text-center font-mono font-bold text-teal-700">${r.all}</td>
+              </tr>
+            `).join('')
+          : '<tr><td colspan="6" class="py-3 text-center text-slate-400 italic">Belum ada data traffic.</td></tr>';
+      }
+
+      const labels = rankedChart.map(r => r.name); // Grafik pakai NAMA PENGGUNA, bukan nomor HP
+      const counts = rankedChart.map(r => r[activeAdminTrafficPeriod] ?? r.all);
 
       if (adminTrafficChartInstance) adminTrafficChartInstance.destroy();
       adminTrafficChartInstance = new Chart(canvas.getContext('2d'), {
@@ -1513,7 +1579,7 @@
         data: {
           labels,
           datasets: [{
-            label: 'Total Setoran',
+            label: `Traffic (${activeAdminTrafficPeriod.toUpperCase()})`,
             data: counts,
             backgroundColor: '#0d9488',
             borderRadius: 6
