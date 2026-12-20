@@ -761,72 +761,73 @@
     }
 
     async function verifyPhoneWhitelistBeforeLogin(rawPhone) {
-  const phoneNorm = normalizePhoneID(rawPhone);
-  if (!phoneNorm || phoneNorm.length < 10) {
-    return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
-  }
+      const phoneNorm = normalizePhoneID(rawPhone);
+      if (!phoneNorm || phoneNorm.length < 10) {
+        return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
+      }
 
-  const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
-  if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
-    return { ok: true, phone: phoneNorm, entry: rpcData[0] };
-  }
+      const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
+      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
+        return { ok: true, phone: phoneNorm, entry: rpcData[0] };
+      }
 
-  const { data: rows, error: qErr } = await sb
-    .from('allowed_phones')
-    .select('phone_normalized, full_name, role, is_active')
-    .eq('phone_normalized', phoneNorm)
-    .eq('is_active', true)
-    .limit(1);
+      const { data: rows, error: qErr } = await sb
+        .from('allowed_phones')
+        .select('phone_normalized, full_name, role, is_active')
+        .eq('phone_normalized', phoneNorm)
+        .eq('is_active', true)
+        .limit(1);
 
-  if (!qErr && Array.isArray(rows) && rows.length > 0) {
-    return { ok: true, phone: phoneNorm, entry: rows[0] };
-  }
+      if (!qErr && Array.isArray(rows) && rows.length > 0) {
+        return { ok: true, phone: phoneNorm, entry: rows[0] };
+      }
 
-  const errMsg = rpcErr?.message || qErr?.message;
-  if (errMsg) {
-    return { ok: false, reason: `Gagal cek whitelist: ${errMsg}` };
-  }
-  return { ok: false, reason: `Nomor ${phoneNorm} tidak ditemukan / nonaktif di allowed_phones.` };
-}
+      const errMsg = rpcErr?.message || qErr?.message;
+      if (errMsg) {
+        return { ok: false, reason: `Gagal cek whitelist: ${errMsg}` };
+      }
+      return { ok: false, reason: `Nomor ${phoneNorm} tidak ditemukan / nonaktif di allowed_phones.` };
+    }
 
-async function handlePhoneLogin() {
-  const rawPhone = document.getElementById('input-phone')?.value || '';
-  const btn = document.getElementById('btn-phone-submit');
-  if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa nomor...'; }
+    async function handlePhoneLogin() {
+      const rawPhone = document.getElementById('input-phone')?.value || '';
+      const btn = document.getElementById('btn-phone-submit');
+      if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa nomor...'; }
 
-  try {
-    const check = await verifyPhoneWhitelistBeforeLogin(rawPhone);
-    if (!check.ok) return showToast(check.reason, true);
+      try {
+        const check = await verifyPhoneWhitelistBeforeLogin(rawPhone);
+        if (!check.ok) return showToast(check.reason, true);
 
-    const phoneNorm = check.phone;
-    const wlName = (check.entry?.full_name || 'Santri').trim();
-    const wlRole = check.entry?.role || 'user';
+        const phoneNorm = check.phone;
+        const wlName = (check.entry?.full_name || 'Santri').trim();
+        const wlRole = check.entry?.role || 'user';
 
-    const { data: profRows } = await sb
-      .from('profiles')
-      .select('*')
-      .eq('phone_normalized', phoneNorm)
-      .limit(1);
+        const { data: profRows } = await sb
+          .from('profiles')
+          .select('*')
+          .eq('phone_normalized', phoneNorm)
+          .limit(1);
 
-    const matchedProfile = Array.isArray(profRows) && profRows.length > 0 ? profRows[0] : null;
-    const activeUser = matchedProfile || {
-      id: `phone:${phoneNorm}`,
-      full_name: wlName,
-      email: '',
-      phone_normalized: phoneNorm,
-      role: wlRole,
-      is_active: true
-    };
+        const matchedProfile = Array.isArray(profRows) && profRows.length > 0 ? profRows[0] : null;
+        const activeUser = matchedProfile || {
+          id: `phone:${phoneNorm}`,
+          full_name: wlName,
+          email: '',
+          phone_normalized: phoneNorm,
+          role: wlRole,
+          is_active: true
+        };
 
-    try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
-    await loadUserProfileFromPhone(activeUser);
-    showToast(`Selamat datang, ${activeUser.full_name}!`);
-  } catch (e) {
-    showToast('Error login: ' + (e?.message || e), true);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Masuk dengan Nomor HP'; }
-  }
-}
+        try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
+        await loadUserProfileFromPhone(activeUser);
+        showToast(`Selamat datang, ${activeUser.full_name}!`);
+      } catch (e) {
+        showToast('Error login: ' + (e?.message || e), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masuk dengan Nomor HP'; }
+      }
+    }
+
     async function loadUserProfileFromPhone(profileObj) {
       currentUser = profileObj;
       document.getElementById('auth-screen').classList.add('hidden');
@@ -1236,7 +1237,7 @@ async function handlePhoneLogin() {
       flatWords = []; const isCentered = currentPage === 1 || currentPage === 2; linesEl.innerHTML = '';
       doc.lines.forEach(row => {
         if (row.type === 'surah-header') { const h = document.createElement('div'); h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900'; h.textContent = row.text || `سورة ${row.surah || ''}`; linesEl.appendChild(h); return; }
-        if (row.type === 'basmala') { const b = document.createElement('div'); b.className = 'basmallah-row font-arabic'; b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'; linesEl.appendChild(b); return; }
+        if (row.type === 'basmala') { const b = document.createElement('div'); b.className = 'basmallah-row font-arabic'; b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'; linesEl.appendChild(b); return; }
         const lineDiv = document.createElement('div'); lineDiv.className = `mushaf-line font-arabic ${isCentered ? 'center-line' : ''}`;
         (Array.isArray(row.words) ? row.words : []).forEach(w => {
           const idx = flatWords.length, wordText = w.word || ''; flatWords.push({ idx, word: wordText, location: w.location || '' });
@@ -1404,7 +1405,7 @@ async function handlePhoneLogin() {
     async function releaseScreenWakeLock() { try { if (wakeLockSentinel) { await wakeLockSentinel.release(); wakeLockSentinel = null; } } catch (_) { wakeLockSentinel = null; } }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && micOn && !micStopRequested) requestScreenWakeLock(); });
 
-    const AI_PROXY_ENDPOINT = '';
+    const AI_PROXY_ENDPOINT = '/api/tahfizh-ai';
     let aiKeyIdx = 0, aiFallbackStreak = 0, aiCooldownUntil = 0, lastAiAnchor = { page: 1, surahNo: 1, ayah: 1, wordIdx: 0, ts: 0 };
     function getAiConfig() { return { proxyEndpoint: AI_PROXY_ENDPOINT, geminiKeys: '', groqKey: '', fallbackEnabled: Boolean(AI_PROXY_ENDPOINT), cooldownSec: 8 }; }
 
