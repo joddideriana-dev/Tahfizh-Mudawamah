@@ -75,6 +75,17 @@
     #auth-screen { min-height: 100vh; min-height: 100dvh; }
     #main-dashboard { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
 
+
+    /* ===== Layout muraja'ah lapang ===== */
+    #main-dashboard { padding-bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)); }
+    .mj-frame { border-radius: 0.6rem; border-width: 2px; box-shadow: inset 0 0 0 1px var(--brand), inset 0 0 0 3px var(--paper-ring), inset 0 0 0 3.5px var(--gold); }
+    .mj-frame .mushaf-line { line-height: 1.7; padding: 0.04rem 0; gap: 0; }
+    .mj-frame .word-chip { padding: 0 1px; }
+    #menu-page .nav-btn { padding: 0.75rem 0.875rem; }
+    #menu-page .nav-btn.text-teal-600 { background: rgba(30,110,99,0.1); border-color: rgba(30,110,99,0.35); }
+    html[data-theme="dark"] #menu-page { background: #0b1715 !important; }
+    html[data-theme="dark"] #mj-topbar, html[data-theme="dark"] #mj-bottombar { border-color: #223832 !important; }
+
     /* ---------- Mushaf ---------- */
     .mushaf-frame {
       position: relative;
@@ -319,6 +330,7 @@
           <div class="flex items-center gap-1.5">
             <button type="button" onclick="toggleThemeMode()" title="Mode Malam / Siang" class="theme-toggle-btn text-[11px] bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl font-bold">🌙</button>
             <button onclick="handleLogout()" class="text-[10px] bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl font-bold">Keluar</button>
+            <button type="button" onclick="openMenu()" aria-label="Kembali ke menu" class="w-7 h-7 text-[12px] bg-white/15 border border-white/20 rounded-xl font-bold">✕</button>
           </div>
         </div>
       </header>
@@ -326,35 +338,32 @@
       <main class="px-3 pt-3 space-y-3">
 
         <!-- TAB 1: MURAJA'AH AI (TERINTEGRASI LANGSUNG KE SUPABASE) -->
-        <section id="tab-murajaah" class="tab-content space-y-2.5">
-          <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
-            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
-              <button type="button" onclick="setSessionPillar('Ziyadah')" data-spillar="Ziyadah" class="spillar-btn py-1.5 rounded-xl bg-teal-600 text-white">Ziyadah</button>
-              <button type="button" onclick="setSessionPillar('Ulang 7 Hari')" data-spillar="Ulang 7 Hari" class="spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600">Ulang 7 Hari</button>
-              <button type="button" onclick="setSessionPillar('Mutqin')" data-spillar="Mutqin" class="spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600">Mutqin</button>
+        <section id="tab-murajaah" class="tab-content -mx-3 -mt-3">
+          <!-- TOP BAR RAMPING -->
+          <div id="mj-topbar" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-2.5 pt-1.5 pb-1.5 space-y-1.5" style="padding-top:calc(0.375rem + env(safe-area-inset-top,0px))">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openMenu()" aria-label="Menu" class="relative w-9 h-9 shrink-0 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center"><span id="menu-dot" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border border-white"></span><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+              <button type="button" onclick="togglePagePanel()" class="flex-1 min-w-0 text-left px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200">
+                <span id="mj-title" class="block text-[12px] font-extrabold text-slate-800 truncate leading-tight">Al-Fatihah</span>
+                <span id="mj-sub" class="block text-[10px] text-slate-500 leading-tight">Halaman 1 | Juz 1 ▾</span>
+              </button>
+              <button type="button" id="btn-rk" onclick="toggleReverseKaraoke()" title="Sembunyikan / Tampilkan ayat" class="px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center">
+                  <svg id="icon-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                  <svg id="icon-eye-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                </button>
+              <button type="button" id="btn-theme-toggle" onclick="toggleThemeMode()" title="Mode Malam / Siang" class="theme-toggle-btn px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">🌙</button>
             </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              <select id="surah-select" onchange="loadQPC2PageFromSurahSelect(this)" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 font-bold text-[11px]"></select>
+            <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+              <button type="button" onclick="setSessionPillar('Ziyadah')" data-spillar="Ziyadah" class="spillar-btn py-1 rounded-lg bg-teal-600 text-white">Ziyadah</button>
+              <button type="button" onclick="setSessionPillar('Ulang 7 Hari')" data-spillar="Ulang 7 Hari" class="spillar-btn py-1 rounded-lg bg-slate-100 text-slate-600">Ulang 7 Hari</button>
+              <button type="button" onclick="setSessionPillar('Mutqin')" data-spillar="Mutqin" class="spillar-btn py-1 rounded-lg bg-slate-100 text-slate-600">Mutqin</button>
+            </div>
+            <div id="mj-page-panel" class="hidden flex items-center gap-1.5 text-xs pt-0.5">
+              <select id="surah-select" onchange="loadQPC2PageFromSurahSelect(this)" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 font-bold text-[11px]"></select>
               <button type="button" onclick="loadQPC2Page(currentPage - 1)" class="px-2 py-1.5 rounded-xl bg-slate-100 font-bold">◀</button>
               <input id="page-input" type="number" min="1" max="604" value="1" class="w-11 bg-slate-50 border border-slate-200 rounded-xl py-1.5 text-center font-bold text-[11px]">
               <button type="button" onclick="loadQPC2Page(document.getElementById('page-input').value)" class="px-2 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[10px]">Go</button>
               <button type="button" onclick="loadQPC2Page(currentPage + 1)" class="px-2 py-1.5 rounded-xl bg-slate-100 font-bold">▶</button>
-            </div>
-            <div class="flex items-center justify-between text-[10px]">
-              <div class="flex items-center gap-1.5">
-                <button type="button" id="btn-rk" onclick="toggleReverseKaraoke()" title="Sembunyikan / Tampilkan ayat" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center">
-                  <svg id="icon-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                  <svg id="icon-eye-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
-                </button>
-                <button type="button" id="btn-theme-toggle" onclick="toggleThemeMode()" title="Mode Malam / Siang" class="theme-toggle-btn px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-bold flex items-center gap-1">
-                  🌙
-                </button>
-              </div>
-              <div class="flex items-center gap-2 font-mono font-bold text-slate-600">
-                <span id="m-repeat">Putaran: 1x</span>
-                <span id="m-mistake" class="hidden text-rose-600">Salah: 0</span>
-                <span id="m-peek" class="text-amber-600">Intip: 0</span>
-              </div>
             </div>
           </div>
 
@@ -372,7 +381,9 @@
             </div>
           </div>
 
-          <div class="mushaf-frame px-2.5 py-3 space-y-1">
+          
+          <div class="px-1 pt-1.5">
+          <div class="mushaf-frame mj-frame px-1.5 py-2 space-y-0.5">
             <div class="flex items-center justify-between text-[9px] font-bold text-slate-500 pb-1 border-b border-amber-300/40">
               <span id="meta-surah">QPC1 Uthmani</span>
               <span id="progress-label" class="font-mono">0 / 0 kata</span>
@@ -381,24 +392,52 @@
             <div id="mushaf-lines" class="font-arabic space-y-0.5 py-0.5" dir="rtl"></div>
           </div>
 
-          <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
-            <div class="flex items-center justify-between text-[10px]">
-              <span class="font-bold text-slate-500">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
-              <div class="flex items-center gap-1.5">
-                <span id="mic-timer" class="font-mono font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-md">00:00</span>
+          
+          </div>
+
+          <!-- Di bawah mushaf (scroll): catatan & info sesi -->
+          <div class="px-3 pt-3 space-y-2.5">
+            <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
+              <p class="text-[9px] text-slate-400 text-center">Setoran tersimpan otomatis ke Cloud saat Mic mati.</p>
+            <div id="mutqin-eligibility-banner" class="hidden rounded-xl px-2.5 py-2 text-[10px] font-semibold"></div>
+
+            <div id="pillar-notes-panel" class="hidden pt-2 border-t border-slate-100 space-y-2">
+              <div class="flex items-center justify-between">
+                <label id="pillar-notes-label" class="text-[10px] font-bold text-slate-700">Catatan Evaluasi</label>
+                <button type="button" onclick="addMistakeRowManual()" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-teal-700 px-2 py-0.5 rounded-lg">+ Catat</button>
+              </div>
+              <div id="session-mistakes-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+              <input id="session-notes" type="text" placeholder="Catatan tambahan (opsional)..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+              <button type="button" onclick="savePillarNotesToLastLog()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2 rounded-xl text-[11px] shadow-sm">
+                💾 Simpan Catatan Evaluasi
+              </button>
+              <div class="pt-1 flex items-center justify-between gap-2">
+                <button type="button" id="btn-ai-eval" onclick="requestPostSessionAiEvaluation()" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold py-1.5 px-2.5 rounded-xl text-[10px]">
+                  ✨ Kartu Evaluasi AI (Pasca-Sesi)
+                </button>
+              </div>
+              <div id="ai-eval-card" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 space-y-1 text-[10px] text-slate-700"></div>
+            </div>
+            </div>
+          </div>
+
+          <!-- BAR KONTROL BAWAH (tetap) -->
+          <div id="mj-bottombar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2.5 pt-1.5 space-y-1" style="padding-bottom:calc(0.4rem + env(safe-area-inset-bottom,0px))">
+            <div class="flex items-center justify-between text-[10px] gap-1.5">
+              <span class="font-bold text-slate-500 shrink-0">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
+              <div class="flex items-center gap-1.5 font-mono font-bold text-slate-600 min-w-0">
+                <span id="m-repeat">Putaran: 1x</span>
+                <span id="m-mistake" class="hidden text-rose-600">Salah: 0</span>
+                <span id="m-peek" class="text-amber-600">Intip: 0</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <span id="mic-timer" class="font-mono font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 rounded-md">00:00</span>
                 <span id="stt-status" class="font-bold text-slate-400">Mic OFF</span>
               </div>
             </div>
-            <div id="voice-monitor" class="w-full min-h-[34px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
+            <div id="voice-monitor" class="w-full min-h-[26px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-0.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
               <span id="sim-input-display" class="text-slate-400 text-[11px] font-sans" dir="ltr">Monitor suara (otomatis)...</span>
             </div>
-            <div class="grid grid-cols-4 gap-1.5 pt-1">
-              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-bold py-2 rounded-xl text-[11px]">🎙️ Mic</button>
-              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[11px]">👁️ Intip</button>
-              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[11px]">✓ Buka</button>
-              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[11px]">↻ Ulangi</button>
-            </div>
-
             <div id="mandeg-rewind-bar" class="hidden rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 space-y-2">
               <div class="flex items-center justify-between gap-2 text-[10px] font-bold text-amber-900 mandeg-label">
                 <span>Ulang Saat Mandeg (Tutup Ulang)</span>
@@ -418,25 +457,12 @@
               </div>
             </div>
 
-            <p class="text-[9px] text-slate-400 text-center">Setoran tersimpan otomatis ke Cloud saat Mic mati.</p>
-            <div id="mutqin-eligibility-banner" class="hidden rounded-xl px-2.5 py-2 text-[10px] font-semibold"></div>
-
-            <div id="pillar-notes-panel" class="hidden pt-2 border-t border-slate-100 space-y-2">
-              <div class="flex items-center justify-between">
-                <label id="pillar-notes-label" class="text-[10px] font-bold text-slate-700">Catatan Evaluasi</label>
-                <button type="button" onclick="addMistakeRowManual()" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-teal-700 px-2 py-0.5 rounded-lg">+ Catat</button>
-              </div>
-              <div id="session-mistakes-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
-              <input id="session-notes" type="text" placeholder="Catatan tambahan (opsional)..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-              <button type="button" onclick="savePillarNotesToLastLog()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2 rounded-xl text-[11px] shadow-sm">
-                💾 Simpan Catatan Evaluasi
-              </button>
-              <div class="pt-1 flex items-center justify-between gap-2">
-                <button type="button" id="btn-ai-eval" onclick="requestPostSessionAiEvaluation()" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold py-1.5 px-2.5 rounded-xl text-[10px]">
-                  ✨ Kartu Evaluasi AI (Pasca-Sesi)
-                </button>
-              </div>
-              <div id="ai-eval-card" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 space-y-1 text-[10px] text-slate-700"></div>
+            
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-bold py-2 rounded-xl text-[11px]">🎙️ Mic</button>
+              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[11px]">👁️ Intip</button>
+              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[11px]">✓ Buka</button>
+              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[11px]">↻ Ulangi</button>
             </div>
           </div>
         </section>
@@ -605,13 +631,52 @@
         </section>
       </main>
 
-      <!-- BOTTOM NAV -->
-      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white/95 backdrop-blur border-t border-slate-200 flex justify-around py-2.5 z-40 shadow-lg">
-        <button onclick="switchTab('tab-murajaah', this)" class="nav-btn text-teal-600 text-[11px] font-bold flex flex-col items-center gap-0.5"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span>Muraja'ah</span></button>
-        <button onclick="switchTab('tab-mutqin', this)" class="nav-btn text-slate-400 text-[11px] font-medium flex flex-col items-center gap-0.5 hover:text-slate-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg><span>Mutqin</span></button>
-        <button onclick="switchTab('tab-stats', this)" class="nav-btn text-slate-400 text-[11px] font-medium flex flex-col items-center gap-0.5 hover:text-slate-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg><span>Rekap</span></button>
-        <button id="nav-btn-admin" onclick="switchTab('tab-admin', this)" class="nav-btn hidden text-slate-400 text-[11px] font-medium flex flex-col items-center gap-0.5 hover:text-slate-600"><svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg><span class="text-amber-600 font-bold">Admin</span></button>
-      </nav>
+      <!-- MENU (LAMAN TERSENDIRI) -->
+      <div id="menu-page" class="hidden fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50 overflow-y-auto bg-slate-50">
+        <div class="bg-gradient-to-r from-teal-700 to-teal-800 text-white px-4 pb-12 dome-shape" style="padding-top:calc(1rem + env(safe-area-inset-top,0px));background-image:linear-gradient(135deg,#1e6e63 0%,#134842 100%)">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5"><h2 id="menu-user-name" class="font-extrabold text-base leading-tight truncate">Nama Santri</h2><span id="menu-role-badge" class="hidden text-[9px] bg-teal-500/40 border border-teal-300/40 text-teal-100 font-bold px-2 py-0.5 rounded-full">ADMIN</span></div>
+              <p id="menu-user-email" class="text-[11px] text-teal-100/80 font-mono truncate">user@gmail.com</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="handleLogout()" class="text-[11px] bg-white/15 border border-white/20 px-3 py-1.5 rounded-xl font-bold">Keluar</button>
+              <button onclick="closeMenu()" aria-label="Tutup" class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 font-bold">✕</button>
+            </div>
+          </div>
+        </div>
+        <div class="px-3 -mt-8 space-y-3 pb-8">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm"><p class="text-[9px] text-slate-400 font-semibold uppercase">Mutqin</p><p id="menu-stat-mutqin" class="text-sm font-extrabold text-teal-700 mt-0.5">0 / 30 Juz</p><p id="menu-stat-pages" class="text-[9px] text-slate-400 font-mono">0 / 604 Hal</p></div>
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm"><p class="text-[9px] text-slate-400 font-semibold uppercase">Setor Ziyadah</p><p id="menu-stat-ziyadah" class="text-sm font-extrabold text-teal-600 mt-0.5">0 Kali</p><p class="text-[9px] text-slate-400">Hari Ini</p></div>
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm"><p class="text-[9px] text-slate-400 font-semibold uppercase">Setor Mutqin</p><p id="menu-stat-smutqin" class="text-sm font-extrabold text-amber-600 mt-0.5">0 Kali</p><p class="text-[9px] text-slate-400">Hari Ini</p></div>
+          </div>
+          <div class="bg-teal-50/80 border border-teal-100 rounded-3xl p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-extrabold text-teal-800">⭐ MUTIARA HADITS TAHFIZH</span><span id="hadith-src" class="text-[10px] font-bold text-teal-700 bg-white border border-teal-200 rounded-full px-2 py-0.5"></span></div>
+            <p id="hadith-ar" class="font-arabic text-right text-2xl leading-loose text-slate-800" dir="rtl"></p>
+            <p id="hadith-id" class="text-[12px] italic text-slate-600 leading-relaxed"></p>
+            <div id="hadith-dots" class="flex justify-center gap-1.5 pt-1"></div>
+          </div>
+          <div id="menu-ann" class="hidden bg-amber-50 border border-amber-200 rounded-3xl p-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-extrabold text-amber-800">📢 PENGUMUMAN</span><span id="menu-ann-source" class="text-[10px] font-bold text-amber-700 bg-white border border-amber-200 rounded-full px-2 py-0.5"></span></div>
+            <p id="menu-ann-title" class="text-[13px] font-extrabold text-slate-800"></p>
+            <p id="menu-ann-content" class="text-[12px] text-slate-600 leading-relaxed" style="white-space:pre-line"></p>
+          </div>
+          <div id="menu-promo" class="hidden rounded-3xl p-4 space-y-1.5 border border-teal-200 bg-gradient-to-br from-teal-50 to-amber-50">
+            <span id="menu-promo-badge" class="inline-block text-[9px] font-extrabold text-white bg-amber-500 rounded-full px-2 py-0.5"></span>
+            <p id="menu-promo-title" class="text-[13px] font-extrabold text-slate-800"></p>
+            <p id="menu-promo-desc" class="text-[12px] text-slate-600 leading-relaxed"></p>
+            <a id="menu-promo-cta" href="#" target="_blank" rel="noopener noreferrer" class="block text-center bg-teal-600 text-white font-bold text-[12px] py-2 rounded-xl"></a>
+          </div>
+          <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1 pt-1">Menu</p>
+          <div class="space-y-2">
+            <button onclick="switchTab('tab-murajaah', this); closeMenu()" class="nav-btn text-teal-600 font-bold flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Muraja'ah</span><span class="block text-[10px] text-slate-400 font-normal">Setoran &amp; muraja'ah hafalan</span></span><span class="text-slate-300">›</span></button>
+            <button onclick="switchTab('tab-mutqin', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Mutqin</span><span class="block text-[10px] text-slate-400 font-normal">Milestone juz mutqin</span></span><span class="text-slate-300">›</span></button>
+            <button onclick="switchTab('tab-stats', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Rekap</span><span class="block text-[10px] text-slate-400 font-normal">Statistik &amp; riwayat setoran</span></span><span class="text-slate-300">›</span></button>
+            <button id="nav-btn-admin" onclick="switchTab('tab-admin', this); closeMenu()" class="nav-btn text-slate-400 font-medium hidden flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Admin</span><span class="block text-[10px] text-slate-400 font-normal">Pengaturan &amp; data santri</span></span><span class="text-slate-300">›</span></button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1041,6 +1106,7 @@
       document.getElementById('streak-longest-val').textContent = `${streaks.longest} Hari`;
       document.getElementById('streak-avg-val').textContent = `± ${streaks.average} Hari`;
       updateJuzCycleBanner(); renderRecent7Days(); renderMutqinMilestones(); renderPeriodicStats();
+      if (typeof loadInfoBanners === 'function') loadInfoBanners();
     }
 
     function renderRecent7Days() {
@@ -1211,12 +1277,12 @@
 
     async function saveAnnouncementSettings() {
       const { error } = await sb.from('announcement_settings').upsert({ id: 1, is_active: document.getElementById('input-ann-active').checked, title: document.getElementById('input-ann-title').value.trim() || '-', content: document.getElementById('input-ann-content').value.trim() || '-', source: document.getElementById('input-ann-source').value.trim() || 'Info Admin', updated_at: new Date().toISOString() });
-      if (error) return showToast(error.message, true); showToast("Pengumuman disimpan!");
+      if (error) return showToast(error.message, true); showToast("Pengumuman disimpan!"); loadInfoBanners(true);
     }
 
     async function savePromoSettings() {
       const { error } = await sb.from('promo_settings').upsert({ id: 1, is_active: document.getElementById('input-promo-active').checked, badge: document.getElementById('input-promo-badge').value.trim() || 'PROMO', title: document.getElementById('input-promo-title').value.trim() || '-', description: document.getElementById('input-promo-desc').value.trim() || '-', cta_text: document.getElementById('input-promo-cta').value.trim() || 'Beli', target_url: document.getElementById('input-promo-url').value.trim() || '#', updated_at: new Date().toISOString() });
-      if (error) return showToast(error.message, true); showToast("Promo disimpan!");
+      if (error) return showToast(error.message, true); showToast("Promo disimpan!"); loadInfoBanners(true);
     }
 
     function exportAdminMasterCSV() {
@@ -1385,7 +1451,7 @@
     function fitMushafLines() {
       const wrap = document.getElementById('mushaf-lines'); if (!wrap) return;
       const lines = wrap.querySelectorAll('.mushaf-line'); if (!lines.length) return;
-      let fs = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) * 1.18;
+      let fs = 48;
       for (let i = 0; i < 8; i++) {
         wrap.style.setProperty('--mushaf-fs', fs.toFixed(2) + 'px');
         let worst = 1;
@@ -1435,6 +1501,7 @@
       document.getElementById('active-loc').textContent = flatWords[cursorIdx] ? (flatWords[cursorIdx].location || `#${cursorIdx + 1}`) : 'Selesai';
       prepareActivePageIndex();
       fitMushafLines();
+      if (typeof updateMjTitle === 'function') updateMjTitle();
     }
 
     function revealCurrent() {
@@ -1696,6 +1763,80 @@
           else localStorage.removeItem(PHONE_SESSION_KEY);
         }
       } catch (_) {}
+    });
+  
+    /* ===== Menu halaman, top bar & hadits (tampilan saja) ===== */
+    const HADITHS = [
+      { ar: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ', id: 'Sebaik-baik kalian adalah orang yang mempelajari Al-Qur\'an dan mengajarkannya.', src: 'HR. Bukhari no. 5027' },
+      { ar: 'تَعَاهَدُوا هَذَا الْقُرْآنَ، فَوَالَّذِي نَفْسِي بِيَدِهِ لَهُوَ أَشَدُّ تَفَلُّتًا مِنَ الْإِبِلِ فِي عُقُلِهَا', id: 'Jagalah (ulang-ulanglah) Al-Qur\'an ini. Demi Dzat yang jiwaku di tangan-Nya, ia lebih cepat lepas daripada unta dari ikatannya.', src: 'HR. Bukhari no. 5033, Muslim no. 791' },
+      { ar: 'الْمَاهِرُ بِالْقُرْآنِ مَعَ السَّفَرَةِ الْكِرَامِ الْبَرَرَةِ', id: 'Orang yang mahir dengan Al-Qur\'an bersama para malaikat yang mulia lagi berbakti.', src: 'HR. Bukhari no. 4937, Muslim no. 798' },
+      { ar: 'اقْرَأْ وَارْتَقِ وَرَتِّلْ كَمَا كُنْتَ تُرَتِّلُ فِي الدُّنْيَا، فَإِنَّ مَنْزِلَتَكَ عِنْدَ آخِرِ آيَةٍ تَقْرَؤُهَا', id: 'Dikatakan kepada penghafal Al-Qur\'an: bacalah dan naiklah, bacalah dengan tartil seperti di dunia; kedudukanmu di akhir ayat yang kamu baca.', src: 'HR. Abu Dawud no. 1464, Tirmidzi no. 2914' }
+    ];
+    let hadithIdx = 0, hadithTimer = null;
+    function showHadith(i) {
+      hadithIdx = (i + HADITHS.length) % HADITHS.length; const h = HADITHS[hadithIdx];
+      document.getElementById('hadith-ar').textContent = h.ar; document.getElementById('hadith-id').textContent = '"' + h.id + '"'; document.getElementById('hadith-src').textContent = h.src;
+      document.getElementById('hadith-dots').innerHTML = HADITHS.map((_, k) => `<button type="button" onclick="showHadith(${k}); startHadithTimer()" aria-label="Hadits ${k + 1}" class="h-2 rounded-full transition-all ${k === hadithIdx ? 'w-6 bg-teal-600' : 'w-2 bg-teal-200'}"></button>`).join('');
+    }
+    function startHadithTimer() { clearInterval(hadithTimer); hadithTimer = setInterval(() => showHadith(hadithIdx + 1), 8000); }
+    function openMenu() {
+      try { history.pushState({ menu: 1 }, ''); } catch (e) {}
+      loadInfoBanners(true).then(markAnnSeen);
+      const u = (typeof currentUser !== 'undefined' && currentUser) || {};
+      const adm = u.role === 'admin' || (u.email && typeof ADMIN_EMAIL !== 'undefined' && u.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+      document.getElementById('menu-user-name').textContent = u.full_name || 'Santri';
+      document.getElementById('menu-user-email').textContent = u.email || '';
+      document.getElementById('menu-role-badge').classList.toggle('hidden', !adm);
+      const cp = (a, b) => { const s = document.getElementById(a), d = document.getElementById(b); if (s && d) d.textContent = s.textContent; };
+      cp('stat-combined-mutqin', 'menu-stat-mutqin'); cp('stat-mutqin-pages-sub', 'menu-stat-pages'); cp('stat-today-ziyadah', 'menu-stat-ziyadah'); cp('stat-today-mutqin', 'menu-stat-smutqin');
+      showHadith(hadithIdx); startHadithTimer();
+      document.getElementById('menu-page').classList.remove('hidden'); document.getElementById('menu-page').scrollTop = 0;
+    }
+    function closeMenu() { clearInterval(hadithTimer); document.getElementById('menu-page').classList.add('hidden'); }
+    function togglePagePanel() { document.getElementById('mj-page-panel').classList.toggle('hidden'); }
+    function updateMjTitle() {
+      const sel = document.getElementById('surah-select'), t = document.getElementById('mj-title'), s = document.getElementById('mj-sub'); if (!sel || !t || !s) return;
+      const txt = sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].text : '';
+      t.textContent = txt.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal\.?\s*\d+\)\s*$/, '') || 'Muraja\'ah';
+      let juz = '-'; try { const r = JUZ_RANGES.find(r => currentPage >= r.start && currentPage <= r.end); if (r) juz = r.juz; } catch (e) {}
+      s.textContent = `Halaman ${currentPage} | Juz ${juz} ▾`;
+    }
+  
+    /* ===== Info & Jualan di laman menu (baca dari Supabase) ===== */
+    let infoCache = { ann: null, promo: null }, infoLastLoad = 0;
+    function annSeenKey() { return 'ann_seen_' + ((typeof currentUser !== 'undefined' && currentUser && (currentUser.id || currentUser.email)) || 'x'); }
+    function markAnnSeen() { try { if (infoCache.ann && infoCache.ann.updated_at) localStorage.setItem(annSeenKey(), infoCache.ann.updated_at); } catch (e) {} const d = document.getElementById('menu-dot'); if (d) d.classList.add('hidden'); }
+    async function loadInfoBanners(force) {
+      if (typeof sb === 'undefined' || !sb) return;
+      if (!force && Date.now() - infoLastLoad < 60000) return;
+      infoLastLoad = Date.now();
+      try {
+        const [a, p] = await Promise.all([sb.from('announcement_settings').select('*').eq('id', 1).maybeSingle(), sb.from('promo_settings').select('*').eq('id', 1).maybeSingle()]);
+        infoCache.ann = a && a.data || null; infoCache.promo = p && p.data || null;
+      } catch (e) { return; }
+      const A = infoCache.ann, P = infoCache.promo, $ = id => document.getElementById(id);
+      const annOn = !!(A && A.is_active), promoOn = !!(P && P.is_active);
+      $('menu-ann').classList.toggle('hidden', !annOn);
+      if (annOn) { $('menu-ann-title').textContent = A.title || ''; $('menu-ann-content').textContent = A.content || ''; $('menu-ann-source').textContent = A.source || 'Info Admin'; }
+      $('menu-promo').classList.toggle('hidden', !promoOn);
+      if (promoOn) {
+        $('menu-promo-badge').textContent = P.badge || 'PROMO'; $('menu-promo-title').textContent = P.title || ''; $('menu-promo-desc').textContent = P.description || '';
+        const a2 = $('menu-promo-cta'); a2.textContent = P.cta_text || 'Lihat'; const u = (P.target_url || '').trim();
+        if (/^https?:\/\//i.test(u)) { a2.setAttribute('href', u); a2.classList.remove('hidden'); } else { a2.removeAttribute('href'); a2.classList.add('hidden'); }
+      }
+      let seen = null; try { seen = localStorage.getItem(annSeenKey()); } catch (e) {}
+      const dot = $('menu-dot'); if (dot) dot.classList.toggle('hidden', !(annOn && A.updated_at && A.updated_at !== seen) || !$('menu-page').classList.contains('hidden'));
+      // isi form admin dengan data tersimpan
+      const set = (id, v) => { const el = $(id); if (el && v != null) el.value = v; }, chk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+      if (A) { chk('input-ann-active', A.is_active); set('input-ann-title', A.title === '-' ? '' : A.title); set('input-ann-content', A.content === '-' ? '' : A.content); set('input-ann-source', A.source); }
+      if (P) { chk('input-promo-active', P.is_active); set('input-promo-badge', P.badge); set('input-promo-title', P.title === '-' ? '' : P.title); set('input-promo-desc', P.description === '-' ? '' : P.description); set('input-promo-cta', P.cta_text); set('input-promo-url', P.target_url === '#' ? '' : P.target_url); }
+    }
+    // Tombol Back HP: menu terbuka -> tutup; di tab selain Muraja'ah -> ke laman menu
+    window.addEventListener('popstate', () => {
+      const menu = document.getElementById('menu-page'); if (!menu) return;
+      if (!menu.classList.contains('hidden')) { closeMenu(); return; }
+      const mj = document.getElementById('tab-murajaah');
+      if (mj && mj.classList.contains('hidden')) openMenu();
     });
   </script>
 
