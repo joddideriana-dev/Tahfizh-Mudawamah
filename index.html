@@ -387,6 +387,13 @@
               <span id="meta-page">Hal. 1 / 604</span>
             </div>
             <div id="mushaf-lines" class="font-arabic space-y-0.5 py-0.5" dir="rtl"></div>
+            <div id="mutqin-lock" class="hidden absolute inset-0 z-20 flex-col items-center justify-center text-center p-5 gap-2 rounded-[inherit]" style="background:color-mix(in srgb, var(--paper) 95%, transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:var(--mushaf-ink)">
+              <div class="text-3xl">🔒</div>
+              <p id="mutqin-lock-title" class="text-[13px] font-extrabold">Juz belum Mutqin</p>
+              <p class="text-[10px] font-semibold max-w-[260px]">Pilar Mutqin hanya untuk juz yang sudah tercatat di daftar <b>Juz Mutqin</b>. Juz tercatat Mutqin setelah lolos <b>Ulang 7 Hari</b> (7× putaran, putaran terakhir Hijau).</p>
+              <p id="mutqin-lock-progress" class="text-[10px] font-bold text-amber-700"></p>
+              <p class="text-[9px] opacity-70">Geser halaman / pilih surah untuk membuka juz Mutqin lain.</p>
+            </div>
           </div>
 
           
@@ -733,7 +740,7 @@
     }
 
     function getJuzCycleStorageKey(juz) { return `mudawamah_juz_cycle_${currentUser?.id || 'guest'}_j${juz}`; }
-    function loadJuzCycleState(juz) {
+    function loadLocalJuzCycleState(juz) {
       const fallback = { startedDay: null, coveredPages: [], completedRounds: [] };
       try {
         const raw = localStorage.getItem(getJuzCycleStorageKey(juz));
@@ -745,6 +752,46 @@
           completedRounds: Array.isArray(parsed.completedRounds) ? parsed.completedRounds : []
         };
       } catch (_) { return fallback; }
+    }
+    /* ===== Sinkron Cloud: putaran & cicilan juz dihitung ulang dari riwayat setoran di cloud (tahfizh_logs) =====
+       Aturan sama persis dengan recordJuzCoverage (toleransi 1 hari, tuntas bila 20 hal tercakup),
+       sehingga progres tetap ada walau ganti HP / data browser terhapus. Tidak perlu ubah tabel. */
+    let _cycleReplayCache = { ref: null, len: -1, map: {} };
+    function getReplayedCycles() {
+      const logs = Array.isArray(userLogs) ? userLogs : [];
+      if (_cycleReplayCache.ref === logs && _cycleReplayCache.len === logs.length) return _cycleReplayCache.map;
+      const byJuz = {};
+      logs.forEach(l => {
+        if (!l.juz || !l.created_at || !['Ulang 7 Hari', 'Mutqin', 'Hafizh Mutqin'].includes(l.pillar)) return;
+        (byJuz[Number(l.juz)] = byJuz[Number(l.juz)] || []).push(l);
+      });
+      const map = {};
+      Object.keys(byJuz).forEach(k => {
+        const juz = Number(k), range = getJuzRange(juz), total = range.end - range.start + 1;
+        const arr = byJuz[k].slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        let started = null, covered = new Set(); const rounds = [];
+        arr.forEach(l => {
+          const day = dayKeyLocal(l.created_at);
+          if (started && covered.size > 0 && dayDiffLocal(started, day) > 1) { started = null; covered = new Set(); }   // lewat toleransi 1 hari
+          if (!started) started = day;
+          const ps = Number(l.page_start || l.page || range.start), pe = Number(l.page_end || ps);
+          const pFrom = Math.max(range.start, Math.min(range.end, ps)), pTo = Math.max(range.start, Math.min(range.end, pe || pFrom));
+          for (let p = Math.min(pFrom, pTo); p <= Math.max(pFrom, pTo); p++) covered.add(p);
+          if (covered.size >= total) { rounds.push({ day, quality: l.quality || 'Merah', mistakesCount: Number(l.mistakes_count || 0), ts: new Date(l.created_at).getTime() }); started = null; covered = new Set(); }
+        });
+        if (started && covered.size > 0 && dayDiffLocal(started, dayKeyLocal()) > 1) { started = null; covered = new Set(); }   // cicilan cloud yang sudah kedaluwarsa
+        map[juz] = { startedDay: started, coveredPages: Array.from(covered).sort((a, b) => a - b), completedRounds: rounds };
+      });
+      _cycleReplayCache = { ref: logs, len: logs.length, map };
+      return map;
+    }
+    function loadJuzCycleState(juz) {
+      const local = loadLocalJuzCycleState(juz), cloud = getReplayedCycles()[Number(juz)] || { startedDay: null, coveredPages: [], completedRounds: [] };
+      const rounds = cloud.completedRounds.slice();
+      local.completedRounds.forEach(r => { if (!rounds.some(c => Math.abs((c.ts || 0) - (r.ts || 0)) < 600000)) rounds.push(r); });   // gabung, tanpa dobel
+      rounds.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const useLocal = !!local.startedDay && local.coveredPages.length > 0;
+      return { startedDay: useLocal ? local.startedDay : cloud.startedDay, coveredPages: useLocal ? local.coveredPages : cloud.coveredPages, completedRounds: rounds };
     }
     function saveJuzCycleState(juz, state) { try { localStorage.setItem(getJuzCycleStorageKey(juz), JSON.stringify(state)); } catch (_) {} }
 
@@ -811,6 +858,7 @@
 
     function updateJuzCycleBanner() {
       const banner = document.getElementById('juz-cycle-banner'); if (!banner) return;
+      updateMutqinLock();
       if (sessionPillar === 'Ziyadah') { banner.classList.add('hidden'); return; }
       const juz = getJuzFromPage(currentPage), ev = evaluateJuzMutqinStatus(juz);
       const pct = ev.totalJuzPages ? Math.round((ev.coveredCount / ev.totalJuzPages) * 100) : 0;
@@ -822,6 +870,29 @@
       document.getElementById('juz-cycle-status').textContent = ev.isMutqin ? '✅ Mutqin Terpenuhi' : (ev.startedDay ? `Mulai ${ev.startedDay} • Toleransi +1 hari` : 'Toleransi lintas hari: 1 hari');
       banner.classList.remove('hidden');
       renderPendingJuzCycles(juz);
+    }
+
+    /* ===== Gerbang Mutqin: hanya boleh membaca juz yang SUDAH tercatat sebagai Juz Mutqin =====
+       Sumbernya sama dengan daftar "Juz Mutqin" di tab Mutqin (log pilar Mutqin + juz yang lolos 7× Hijau). */
+    let mutqinLocked = false;
+    function getMutqinAchievedJuz() {
+      const set = new Set((userLogs || []).filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin')).map(l => Number(l.juz)));
+      JUZ_RANGES.forEach(r => { if (evaluateJuzMutqinStatus(r.juz, (userLogs || []).filter(l => Number(l.juz) === r.juz)).isMutqin) set.add(r.juz); });
+      return Array.from(set).sort((x, y) => x - y);
+    }
+    function getMutqinGateInfo(juz) { const list = getMutqinAchievedJuz(); return { ok: list.includes(Number(juz)), list }; }
+    function updateMutqinLock() {
+      const el = document.getElementById('mutqin-lock'); if (!el) return;
+      const juz = getJuzFromPage(currentPage);
+      const g = sessionPillar === 'Mutqin' ? getMutqinGateInfo(juz) : { ok: true, list: [] };
+      mutqinLocked = sessionPillar === 'Mutqin' && !g.ok;
+      el.classList.toggle('hidden', !mutqinLocked); el.classList.toggle('flex', mutqinLocked);
+      if (!mutqinLocked) return;
+      document.getElementById('mutqin-lock-title').textContent = `Juz ${juz} belum tercatat Mutqin`;
+      document.getElementById('mutqin-lock-progress').innerHTML = g.list.length
+        ? `<span class="block mb-1">Pilih juz Mutqin-mu:</span><span class="flex flex-wrap justify-center gap-1">${g.list.map(j => `<button type="button" onclick="resumePendingJuz(${j}, ${(j - 1) * 20 + 1})" class="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[11px]">Juz ${j}</button>`).join('')}</span>`
+        : 'Belum ada juz yang tercatat Mutqin.';
+      if (micOn) { try { toggleMic(); } catch (_) {} }   // hentikan mic bila terlanjur menyala di juz terkunci
     }
 
     /* Cicilan juz lain yang belum selesai (masih dalam toleransi 1 hari) tetap ditampilkan,
@@ -1336,7 +1407,7 @@
     function syncSurahDropdown(pageNum) { let activeStart = 1; for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; } document.getElementById('surah-select').value = String(activeStart); }
 
     function setSessionPillar(p) {
-      sessionPillar = p;
+      sessionPillar = p; updateMutqinLock();
       document.querySelectorAll('.spillar-btn').forEach(b => { b.className = b.dataset.spillar === p ? 'spillar-btn py-1.5 rounded-xl bg-teal-600 text-white' : 'spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600'; });
       const panel = document.getElementById('pillar-notes-panel'), label = document.getElementById('pillar-notes-label'), eligBanner = document.getElementById('mutqin-eligibility-banner'), rewindBar = document.getElementById('mandeg-rewind-bar');
       if (p === 'Ziyadah') { panel.classList.add('hidden'); eligBanner.classList.add('hidden'); if (rewindBar) rewindBar.classList.add('hidden'); }
@@ -1569,6 +1640,7 @@
     }
 
     function revealCurrent() {
+      if (mutqinLocked) return showToast('Juz ini belum tercatat Mutqin.', true);
       if (!reverseKaraoke) return showToast('Aktifkan mode sembunyi (ikon mata) dulu');
       if (cursorIdx >= flatWords.length) return showToast('Halaman selesai');
       const idx = cursorIdx;
@@ -1580,7 +1652,7 @@
       updateSessionMetrics();
       renderPage(pageCache[currentPage], idx);
     }
-    function peekCurrent() { if (!reverseKaraoke) return showToast('Semua kata sudah terlihat'); if (cursorIdx >= flatWords.length) return; sessionPeeks++; const idx = cursorIdx; peeking.add(idx); updateSessionMetrics(); renderPage(pageCache[currentPage]); setTimeout(() => { peeking.delete(idx); renderPage(pageCache[currentPage]); }, 2500); }
+    function peekCurrent() { if (mutqinLocked) return showToast('Juz ini belum tercatat Mutqin.', true); if (!reverseKaraoke) return showToast('Semua kata sudah terlihat'); if (cursorIdx >= flatWords.length) return; sessionPeeks++; const idx = cursorIdx; peeking.add(idx); updateSessionMetrics(); renderPage(pageCache[currentPage]); setTimeout(() => { peeking.delete(idx); renderPage(pageCache[currentPage]); }, 2500); }
     function resetPage(inc = false) { if (inc) sessionRepeat++; revealed.clear(); peeking.clear(); cursorIdx = 0; updateSessionMetrics(); renderPage(pageCache[currentPage]); }
 
     const MUQATHAAH_ALIASES = { 'الم': ['الم', 'الف لام ميم', 'الف لام', 'لام ميم', 'الميم', 'الفلامميم'], 'المص': ['المص', 'الف لام ميم صاد', 'الف لام ميم ص', 'الميم صاد', 'الفلامميمصاد'], 'الر': ['الر', 'الف لام را', 'الف لام راء', 'لام را', 'الفلامرا'], 'المر': ['المر', 'الف لام ميم را', 'الف لام ميم راء', 'الفلامميمرا'], 'كهيعص': ['كهيعص', 'كاف ها يا عين صاد', 'كاف هاء يا عين صاد', 'عين صاد'], 'طه': ['طه', 'طا ها', 'طاها', 'طاء هاء'], 'طسم': ['طسم', 'طا سين ميم', 'طاسين ميم', 'طاسينميم', 'سين ميم'], 'طس': ['طس', 'طا سين', 'طاسين', 'طاء سين'], 'يس': ['يس', 'يا سين', 'ياسين', 'ياء سين'], 'ص': ['ص', 'صاد', 'صا'], 'حم': ['حم', 'حا ميم', 'حاميم', 'حاء ميم'], 'عسق': ['عسق', 'عين سين قاف', 'عينسينقاف'], 'ق': ['ق', 'قاف'], 'ن': ['ن', 'نون'] };
@@ -1596,9 +1668,12 @@
     }
 
     let lastInterimWordsCount = 0;
-    function checkAndTriggerAutoNextPage() { advancePastNonWords(); if (flatWords.length > 0 && cursorIdx >= flatWords.length) { sessionPagesCompleted++; if (currentPage < 604 && !autoAdvanceTimer) autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; loadQPC2Page(currentPage + 1, true); }, 700); } }
+    function checkAndTriggerAutoNextPage() { advancePastNonWords(); if (flatWords.length > 0 && cursorIdx >= flatWords.length) { sessionPagesCompleted++;
+      if (sessionPillar === 'Mutqin' && currentPage < 604 && getJuzFromPage(currentPage + 1) !== getJuzFromPage(currentPage) && !getMutqinGateInfo(getJuzFromPage(currentPage + 1)).ok) { showToast('Juz berikutnya belum tercatat Mutqin — sesi berhenti di batas juz. Matikan mic untuk menyimpan.', true); return; }
+      if (currentPage < 604 && !autoAdvanceTimer) autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; loadQPC2Page(currentPage + 1, true); }, 700); } }
 
     function evaluateInput(raw, isInterim = false) {
+      if (mutqinLocked) return;
       advancePastNonWords(); if (cursorIdx >= flatWords.length) return;
       const cleanPhrase = normalizeArabic(raw); if (!cleanPhrase) return;
       if (matchMuqathaah(cleanPhrase, flatWords[cursorIdx].word)) { const doneIdx = cursorIdx; revealed.add(cursorIdx); sessionTotalRevealed++; hasUnsavedProgress = true; cursorIdx++; lastInterimWordsCount = 0; advancePastNonWords(); renderPage(pageCache[currentPage], doneIdx); updateVoiceMonitor(''); checkAndTriggerAutoNextPage(); return; }
@@ -1625,6 +1700,7 @@
     function toggleMic() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = document.getElementById('btn-mic'), st = document.getElementById('stt-status');
       if (micOn) { micStopRequested = true; micOn = false; stopMicTimer(true); releaseScreenWakeLock(); try { recognition?.stop(); } catch (_) {} btn.textContent = '🎙️ Mic'; st.textContent = 'Menyimpan sesi...'; autoSaveSessionIfNeeded('stop'); return; }
+      if (mutqinLocked) return showToast('Juz ini belum Mutqin. Pilar Mutqin hanya untuk juz yang sudah tercatat Mutqin.', true);
       if (!SR) { st.textContent = 'Browser tidak mendukung STT (pakai Chrome/Edge)'; return showToast('Gunakan Google Chrome atau Microsoft Edge untuk fitur Mic STT.', true); }
       try {
         unlockAudioContext(); requestScreenWakeLock(); startMicTimer(true); micStopRequested = false;
@@ -1665,6 +1741,7 @@
 
     async function commitMurajaahToCloud(isAuto = false) {
       if (!currentUser) return showToast("Silakan login dulu", true);
+      if (sessionPillar === 'Mutqin' && !getMutqinGateInfo(getJuzFromPage(Math.max(sessionStartPage, currentPage))).ok) return showToast('Setoran Mutqin ditolak: juz ini belum tercatat Mutqin.', true);
       const coverage = flatWords.length ? (revealed.size / flatWords.length) : 0;
       if (!isAuto && reverseKaraoke && sessionTotalRevealed < 3 && coverage < 0.05) return showToast("Baca minimal 3 kata dulu sebelum menyimpan (anti-cheat).", true);
       const pStart = Math.min(sessionStartPage, currentPage), pEnd = Math.max(sessionStartPage, currentPage), pageRangeLabel = pStart === pEnd ? `Hal ${pStart}` : `Hal ${pStart}–${pEnd}`;
