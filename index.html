@@ -196,28 +196,39 @@
         <div class="text-center space-y-1">
           <div class="w-12 h-12 bg-teal-50 text-teal-600 rounded-2xl flex items-center justify-center mx-auto border border-teal-100 text-xl">📖</div>
           <h1 class="text-lg font-extrabold text-slate-800">Tahfizh Tracker Mudawamah</h1>
-          <p class="text-[11px] text-slate-500">Terintegrasi Muraja'ah AI (Anti-Cheating)</p>
+          <p class="text-[11px] text-slate-500">Masuk dengan Nomor HP terdaftar (Whitelist Admin)</p>
         </div>
         <div class="flex bg-slate-100 p-1 rounded-2xl text-xs font-semibold">
-          <button id="btn-tab-login" onclick="toggleAuthMode('login')" class="flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm">Masuk Akun</button>
-          <button id="btn-tab-register" onclick="toggleAuthMode('register')" class="flex-1 py-2 rounded-xl text-slate-500">Daftar Baru</button>
+          <button id="btn-tab-phone" onclick="toggleAuthMode('phone')" class="flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm">No. HP Santri</button>
+          <button id="btn-tab-email" onclick="toggleAuthMode('login')" class="flex-1 py-2 rounded-xl text-slate-500">Admin / Email</button>
         </div>
         <div class="space-y-2.5">
-          <div id="group-name" class="hidden">
-            <label class="text-[11px] text-slate-600 block mb-1 font-medium">Nama Lengkap Santri</label>
-            <input id="input-name" type="text" placeholder="Contoh: Muhammad Fatih" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <!-- Mode No. HP (Utama) -->
+          <div id="group-phone-login" class="space-y-2">
+            <div>
+              <label class="text-[11px] text-slate-600 block mb-1 font-medium">Nomor HP / WhatsApp Terdaftar</label>
+              <input id="input-phone" type="tel" inputmode="tel" placeholder="0812... / 628... / +628..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono">
+              <p class="text-[9px] text-slate-400 mt-1">Bisa diawali <b>08</b>, <b>628</b>, atau <b>+628</b> — otomatis diseragamkan.</p>
+            </div>
+            <button id="btn-phone-submit" onclick="handlePhoneLogin()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg">
+              Masuk dengan Nomor HP
+            </button>
+            <p class="text-[10px] text-center text-slate-400">Belum terdaftar atau ganti nomor? Hubungi Admin.</p>
           </div>
-          <div>
-            <label class="text-[11px] text-slate-600 block mb-1 font-medium">Alamat Email</label>
-            <input id="input-email" type="email" placeholder="nama@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <!-- Mode Email (Admin / Member Lama Transisi) -->
+          <div id="group-email-login" class="hidden space-y-2.5">
+            <div>
+              <label class="text-[11px] text-slate-600 block mb-1 font-medium">Alamat Email</label>
+              <input id="input-email" type="email" placeholder="nama@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-600 block mb-1 font-medium">Kata Sandi</label>
+              <input id="input-password" type="password" placeholder="Minimal 6 karakter" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            </div>
+            <button id="btn-auth-submit" onclick="handleAuthSubmit()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg">
+              <span id="btn-auth-text">Masuk dengan Email</span>
+            </button>
           </div>
-          <div>
-            <label class="text-[11px] text-slate-600 block mb-1 font-medium">Kata Sandi</label>
-            <input id="input-password" type="password" placeholder="Minimal 6 karakter" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-          </div>
-          <button id="btn-auth-submit" onclick="handleAuthSubmit()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg">
-            <span id="btn-auth-text">Masuk Sekarang</span>
-          </button>
         </div>
       </div>
     </div>
@@ -271,7 +282,7 @@
               </div>
               <div class="flex items-center gap-2 font-mono font-bold text-slate-600">
                 <span id="m-repeat">Putaran: 1x</span>
-                <span id="m-mistake" class="text-rose-600">Salah: 0</span>
+                <span id="m-mistake" class="hidden text-rose-600">Salah: 0</span>
                 <span id="m-peek" class="text-amber-600">Intip: 0</span>
               </div>
             </div>
@@ -527,19 +538,37 @@
           </div>
 
           <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-2xl text-[10px] font-bold text-center gap-1">
-            <button onclick="switchAdminSubTab('approval')" id="btn-adm-sub-approval" class="py-1.5 rounded-xl bg-white text-teal-700 shadow-sm">Approval</button>
-            <button onclick="switchAdminSubTab('leaderboard')" id="btn-adm-sub-leaderboard" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">Ranking</button>
+            <button onclick="switchAdminSubTab('whitelist')" id="btn-adm-sub-whitelist" class="py-1.5 rounded-xl bg-white text-teal-700 shadow-sm">Whitelist</button>
+            <button onclick="switchAdminSubTab('leaderboard')" id="btn-adm-sub-leaderboard" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">Traffic</button>
             <button onclick="switchAdminSubTab('announcement')" id="btn-adm-sub-announcement" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">📢 Info</button>
             <button onclick="switchAdminSubTab('promo')" id="btn-adm-sub-promo" class="py-1.5 rounded-xl text-slate-500 hover:text-slate-800">🎁 Jualan</button>
           </div>
 
-          <div id="admin-sub-approval" class="space-y-2">
-            <h4 class="text-[11px] font-bold text-slate-700">Pendaftar Menunggu Persetujuan:</h4>
-            <div id="admin-pending-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+          <div id="admin-sub-whitelist" class="space-y-3">
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+              <p class="text-[11px] font-bold text-slate-700">Daftarkan Nomor HP Santri (Whitelist)</p>
+              <input id="wl-name" type="text" placeholder="Nama lengkap santri (label grafik)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+              <div class="flex gap-2">
+                <input id="wl-phone" type="tel" inputmode="tel" placeholder="08... / 628... / +628..." class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-mono">
+                <button type="button" onclick="addAllowedPhone(document.getElementById('wl-phone').value, document.getElementById('wl-name').value)" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs">Daftarkan</button>
+              </div>
+              <p class="text-[9px] text-slate-400">Hanya nomor yang terdaftar &amp; aktif yang dapat login. Grafik traffic memakai nama pengguna.</p>
+            </div>
+            <h4 class="text-[11px] font-bold text-slate-700">Daftar Nomor HP Terdaftar:</h4>
+            <div id="admin-whitelist-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1"></div>
           </div>
 
           <div id="admin-sub-leaderboard" class="hidden space-y-3">
-            <div class="flex justify-between items-center">
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-[11px] font-bold text-slate-700">Grafik Traffic Pengguna</h4>
+                <span class="text-[9px] text-teal-700 font-bold bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">Label: Nama</span>
+              </div>
+              <div class="relative w-full h-52">
+                <canvas id="adminTrafficChart"></canvas>
+              </div>
+            </div>
+            <div class="flex justify-between items-center pt-1">
               <h4 class="text-[11px] font-bold text-slate-700">Peringkat Prestasi Santri</h4>
               <select id="admin-rank-type" onchange="renderAdminLeaderboard()" class="bg-slate-50 border border-slate-200 rounded-lg text-[10px] px-2 py-1 text-teal-700 font-bold">
                 <option value="mutqin">👑 Juz Mutqin Terbanyak</option>
@@ -956,31 +985,112 @@
       setTimeout(() => el.classList.add('opacity-0', 'pointer-events-none'), 3200);
     }
 
+    const PHONE_SESSION_KEY = 'mudawamah_phone_session';
+    let adminTrafficChartInstance = null;
+
+    // Normalisasi nomor HP: 08xxx / +628xxx / 628xxx -> 628xxx
+    function normalizePhoneID(rawPhone) {
+      let digits = String(rawPhone || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      if (!digits.startsWith('62') && digits.length >= 9) digits = '62' + digits;
+      return digits;
+    }
+
     function toggleAuthMode(mode) {
       authMode = mode;
-      document.getElementById('group-name').classList.toggle('hidden', mode !== 'register');
-      document.getElementById('btn-auth-text').textContent = mode === 'register' ? 'Daftar Akun Baru' : 'Masuk Sekarang';
-      document.getElementById('btn-tab-login').className = mode === 'login' ? 'flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'flex-1 py-2 rounded-xl text-slate-500';
-      document.getElementById('btn-tab-register').className = mode === 'register' ? 'flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'flex-1 py-2 rounded-xl text-slate-500';
+      const isPhone = mode === 'phone';
+      document.getElementById('group-phone-login')?.classList.toggle('hidden', !isPhone);
+      document.getElementById('group-email-login')?.classList.toggle('hidden', isPhone);
+      document.getElementById('btn-tab-phone').className = isPhone ? 'flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'flex-1 py-2 rounded-xl text-slate-500';
+      document.getElementById('btn-tab-email').className = !isPhone ? 'flex-1 py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'flex-1 py-2 rounded-xl text-slate-500';
+    }
+
+    async function verifyPhoneWhitelistBeforeLogin(rawPhone) {
+      const phoneNorm = normalizePhoneID(rawPhone);
+      if (!phoneNorm || phoneNorm.length < 10) return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
+
+      // 1. Cek via RPC SECURITY DEFINER (aman untuk anon)
+      const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
+      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
+        return { ok: true, phone: phoneNorm, entry: rpcData[0] };
+      }
+
+      // 2. Fallback query langsung jika kebijakan RLS mengizinkan
+      const { data: rows, error: qErr } = await sb
+        .from('allowed_phones')
+        .select('phone_normalized, full_name, role, is_active')
+        .eq('phone_normalized', phoneNorm)
+        .eq('is_active', true)
+        .limit(1);
+
+      if (!qErr && Array.isArray(rows) && rows.length > 0) {
+        return { ok: true, phone: phoneNorm, entry: rows[0] };
+      }
+
+      return { ok: false, reason: 'Nomor HP belum terdaftar atau tidak aktif di whitelist Admin.' };
+    }
+
+    async function handlePhoneLogin() {
+      const rawPhone = document.getElementById('input-phone')?.value || '';
+      const check = await verifyPhoneWhitelistBeforeLogin(rawPhone);
+      if (!check.ok) return showToast(check.reason, true);
+
+      const phoneNorm = check.phone;
+      const wlName = (check.entry?.full_name || 'Santri').trim();
+      const wlRole = check.entry?.role || 'user';
+
+      // Cari profil lama yang sudah ditautkan ke phone_normalized ini
+      let matchedProfile = null;
+      const { data: profRows } = await sb
+        .from('profiles')
+        .select('*')
+        .eq('phone_normalized', phoneNorm)
+        .limit(1);
+
+      if (Array.isArray(profRows) && profRows.length > 0) {
+        matchedProfile = profRows[0];
+      }
+
+      const activeUser = matchedProfile || {
+        id: `phone:${phoneNorm}`,
+        full_name: wlName,
+        email: '',
+        phone_normalized: phoneNorm,
+        role: wlRole,
+        is_active: true
+      };
+
+      try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
+      await loadUserProfileFromPhone(activeUser);
+      showToast(`Selamat datang, ${activeUser.full_name}!`);
+    }
+
+    async function loadUserProfileFromPhone(profileObj) {
+      currentUser = profileObj;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('main-dashboard').classList.remove('hidden');
+      document.getElementById('header-user-name').textContent = currentUser.full_name;
+      document.getElementById('header-user-email').textContent = currentUser.phone_normalized || currentUser.email || '-';
+
+      const isAdmin = currentUser.role === 'admin' || (currentUser.email && currentUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+      document.getElementById('header-role-badge').classList.toggle('hidden', !isAdmin);
+      document.getElementById('nav-btn-admin').classList.toggle('hidden', !isAdmin);
+      if (isAdmin) loadAdminData();
+
+      await fetchUserLogs();
+      updateDashboardUI();
+      loadQPC2Page(1);
     }
 
     async function handleAuthSubmit() {
       const email = document.getElementById('input-email').value.trim().toLowerCase();
       const password = document.getElementById('input-password').value.trim();
-      const name = document.getElementById('input-name').value.trim();
       if (!email || !password) return showToast("Lengkapi email & kata sandi", true);
       try {
-        if (authMode === 'register') {
-          if (!name) return showToast("Isi nama lengkap", true);
-          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
-          if (error) throw error;
-          await sb.from('profiles').insert([{ id: data.user.id, email, full_name: name, role: email === ADMIN_EMAIL ? 'admin' : 'user', is_active: true }]);
-          await loadUserProfile(data.user);
-        } else {
-          const { data, error } = await sb.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-          await loadUserProfile(data.user);
-        }
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        try { localStorage.removeItem(PHONE_SESSION_KEY); } catch (_) {}
+        await loadUserProfile(data.user);
       } catch (e) {
         showToast(e.message || "Gagal login", true);
       }
@@ -1005,6 +1115,7 @@
     }
 
     async function handleLogout() {
+      try { localStorage.removeItem(PHONE_SESSION_KEY); } catch (_) {}
       await sb.auth.signOut();
       currentUser = null;
       document.getElementById('main-dashboard').classList.add('hidden');
@@ -1249,35 +1360,127 @@
     }
 
     async function loadAdminData() {
-      const { data: users } = await sb.from('profiles').select('*');
-      const { data: logs } = await sb.from('tahfizh_logs').select('*');
+      const [{ data: users }, { data: logs }, { data: phones }] = await Promise.all([
+        sb.from('profiles').select('*'),
+        sb.from('tahfizh_logs').select('*'),
+        sb.from('allowed_phones').select('*').order('created_at', { ascending: false })
+      ]);
       allUsersData = users || []; allGlobalLogs = logs || [];
-      document.getElementById('admin-total-users').textContent = `${allUsersData.filter(u => u.is_active).length} Santri`;
+      document.getElementById('admin-total-users').textContent = `${(phones || []).filter(p => p.is_active).length || allUsersData.filter(u => u.is_active).length} Santri`;
       const totP = allGlobalLogs.filter(l => l.pillar === 'Ziyadah' && l.portion_value).reduce((s, i) => s + parseFloat(i.portion_value), 0);
       document.getElementById('admin-total-pages-global').textContent = `${Math.round(totP)} Hal`;
-      renderAdminPendingApproval();
+      renderAllowedPhonesList(phones || []);
+      renderAdminTrafficChartByName(allUsersData, allGlobalLogs);
       renderAdminLeaderboard();
     }
 
     function switchAdminSubTab(sub) {
-      ['approval','leaderboard','announcement','promo'].forEach(s => {
+      ['whitelist','leaderboard','announcement','promo'].forEach(s => {
         document.getElementById(`admin-sub-${s}`).classList.add('hidden');
         document.getElementById(`btn-adm-sub-${s}`).className = "py-1.5 rounded-xl text-slate-500 hover:text-slate-800";
       });
       document.getElementById(`admin-sub-${sub}`).classList.remove('hidden');
       document.getElementById(`btn-adm-sub-${sub}`).className = "py-1.5 rounded-xl bg-white text-teal-700 shadow-sm";
+      if (sub === 'leaderboard') {
+        setTimeout(() => renderAdminTrafficChartByName(allUsersData, allGlobalLogs), 60);
+      }
     }
 
-    function renderAdminPendingApproval() {
-      const c = document.getElementById('admin-pending-list');
-      const p = allUsersData.filter(u => !u.is_active && u.role !== 'admin');
-      c.innerHTML = p.length ? p.map(u => `<div class="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex justify-between items-center text-xs"><div><p class="font-bold text-slate-800">${u.full_name}</p><p class="text-[10px] text-slate-400 font-mono">${u.email}</p></div><button onclick="approveUser('${u.id}')" class="bg-teal-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-xl">Setujui</button></div>`).join('') : '<p class="text-xs text-slate-400 italic text-center py-4">Tidak ada pendaftar menunggu.</p>';
+    async function addAllowedPhone(phoneInput, fullNameInput, role = 'user') {
+      const phoneNorm = normalizePhoneID(phoneInput);
+      const fullName = String(fullNameInput || '').trim();
+      if (!phoneNorm || phoneNorm.length < 10) return showToast('Nomor HP tidak valid (08 / 628 / +628)', true);
+      if (!fullName) return showToast('Isi nama pengguna terlebih dahulu', true);
+
+      const { error } = await sb.from('allowed_phones').upsert([{
+        phone_normalized: phoneNorm,
+        full_name: fullName,
+        role,
+        is_active: true
+      }], { onConflict: 'phone_normalized' });
+
+      if (error) return showToast('Gagal daftar No. HP: ' + error.message, true);
+      document.getElementById('wl-phone').value = '';
+      document.getElementById('wl-name').value = '';
+      showToast(`Nomor ${phoneNorm} (${fullName}) terdaftar.`);
+      await loadAdminData();
     }
 
-    async function approveUser(id) {
-      const { error } = await sb.from('profiles').update({ is_active: true }).eq('id', id);
+    function renderAllowedPhonesList(phones) {
+      const c = document.getElementById('admin-whitelist-list');
+      if (!c) return;
+      if (!phones.length) {
+        c.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-4">Belum ada nomor HP terdaftar.</p>';
+        return;
+      }
+      c.innerHTML = phones.map(item => `
+        <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-100 flex justify-between items-center text-xs">
+          <div>
+            <p class="font-bold text-slate-800">${item.full_name}</p>
+            <p class="text-[10px] text-slate-400 font-mono">${item.phone_normalized} • ${item.is_active ? 'Aktif' : 'Nonaktif'}</p>
+          </div>
+          <button type="button" onclick="toggleAllowedPhoneActive('${item.id}', ${!item.is_active})"
+            class="text-[10px] font-bold px-2.5 py-1 rounded-xl ${item.is_active ? 'bg-amber-100 text-amber-800' : 'bg-teal-600 text-white'}">
+            ${item.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function toggleAllowedPhoneActive(id, nextActive) {
+      const { error } = await sb.from('allowed_phones').update({ is_active: nextActive }).eq('id', id);
       if (error) return showToast(error.message, true);
-      showToast("Akun diaktifkan!"); await loadAdminData();
+      showToast(nextActive ? 'Nomor diaktifkan!' : 'Nomor dinonaktifkan.');
+      await loadAdminData();
+    }
+
+    function renderAdminTrafficChartByName(profiles, logs) {
+      const canvas = document.getElementById('adminTrafficChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+
+      const nameByUserId = new Map();
+      (profiles || []).forEach(p => {
+        nameByUserId.set(p.id, (p.full_name || p.email || 'Santri').trim());
+      });
+
+      const statsMap = new Map();
+      (logs || []).forEach(log => {
+        const uid = log.user_id;
+        const labelName = nameByUserId.get(uid) || 'Santri';
+        const cur = statsMap.get(uid) || { name: labelName, sessions: 0 };
+        cur.sessions += 1;
+        statsMap.set(uid, cur);
+      });
+
+      const ranked = Array.from(statsMap.values()).sort((a, b) => b.sessions - a.sessions).slice(0, 10);
+      const labels = ranked.map(r => r.name); // Grafik pakai NAMA PENGGUNA, bukan nomor HP
+      const counts = ranked.map(r => r.sessions);
+
+      if (adminTrafficChartInstance) adminTrafficChartInstance.destroy();
+      adminTrafficChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Total Setoran',
+            data: counts,
+            backgroundColor: '#0d9488',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y}x setoran` } }
+          },
+          scales: {
+            x: { ticks: { font: { size: 10 } } },
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
     }
 
     function getAdminLeaderboardData() {
@@ -2362,7 +2565,18 @@
       applyThemeMode(savedTheme);
       populateSurahDropdown();
       const { data: { session } } = await sb.auth.getSession();
-      if (session) await loadUserProfile(session.user);
+      if (session) {
+        await loadUserProfile(session.user);
+      } else {
+        try {
+          const saved = JSON.parse(localStorage.getItem(PHONE_SESSION_KEY) || 'null');
+          if (saved && saved.phone && saved.user) {
+            const check = await verifyPhoneWhitelistBeforeLogin(saved.phone);
+            if (check.ok) await loadUserProfileFromPhone(saved.user);
+            else localStorage.removeItem(PHONE_SESSION_KEY);
+          }
+        } catch (_) {}
+      }
     });
   </script>
 
