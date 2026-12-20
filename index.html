@@ -802,21 +802,42 @@
         const wlName = (check.entry?.full_name || 'Santri').trim();
         const wlRole = check.entry?.role || 'user';
 
-        const { data: profRows } = await sb
+        let matchedProfile = null;
+        const { data: profByPhone } = await sb
           .from('profiles')
           .select('*')
           .eq('phone_normalized', phoneNorm)
           .limit(1);
 
-        const matchedProfile = Array.isArray(profRows) && profRows.length > 0 ? profRows[0] : null;
-        const activeUser = matchedProfile || {
-          id: `phone:${phoneNorm}`,
-          full_name: wlName,
-          email: '',
-          phone_normalized: phoneNorm,
-          role: wlRole,
-          is_active: true
-        };
+        if (Array.isArray(profByPhone) && profByPhone.length > 0) {
+          matchedProfile = profByPhone[0];
+        }
+
+        if (!matchedProfile && wlRole === 'admin' && ADMIN_EMAIL) {
+          const { data: profByEmail } = await sb
+            .from('profiles')
+            .select('*')
+            .ilike('email', ADMIN_EMAIL)
+            .limit(1);
+          if (Array.isArray(profByEmail) && profByEmail.length > 0) {
+            matchedProfile = profByEmail[0];
+          }
+        }
+
+        const activeUser = matchedProfile
+          ? {
+              ...matchedProfile,
+              phone_normalized: matchedProfile.phone_normalized || phoneNorm,
+              role: wlRole || matchedProfile.role
+            }
+          : {
+              id: `phone:${phoneNorm}`,
+              full_name: wlName,
+              email: wlRole === 'admin' ? ADMIN_EMAIL : '',
+              phone_normalized: phoneNorm,
+              role: wlRole,
+              is_active: true
+            };
 
         try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
         await loadUserProfileFromPhone(activeUser);
@@ -867,7 +888,22 @@
 
     async function fetchUserLogs() {
       if (!currentUser) return;
-      const { data } = await sb.from('tahfizh_logs').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+      const uid = String(currentUser.id || '');
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid);
+      if (!isUuid) {
+        userLogs = [];
+        return;
+      }
+      const { data, error } = await sb
+        .from('tahfizh_logs')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false });
+      if (error) {
+        console.error('fetchUserLogs error:', error);
+        userLogs = [];
+        return;
+      }
       userLogs = data || [];
     }
 
