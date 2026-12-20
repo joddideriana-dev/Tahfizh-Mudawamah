@@ -1298,7 +1298,18 @@
       prepareActivePageIndex();
     }
 
-    function revealCurrent() { if (!reverseKaraoke) return showToast('Aktifkan mode sembunyi (ikon mata) dulu'); if (cursorIdx >= flatWords.length) return showToast('Halaman selesai'); const idx = cursorIdx; revealed.add(idx); cursorIdx = Math.min(flatWords.length, cursorIdx + 1); renderPage(pageCache[currentPage], idx); }
+    function revealCurrent() {
+      if (!reverseKaraoke) return showToast('Aktifkan mode sembunyi (ikon mata) dulu');
+      if (cursorIdx >= flatWords.length) return showToast('Halaman selesai');
+      const idx = cursorIdx;
+      sessionPeeks++;
+      revealed.add(idx);
+      sessionTotalRevealed++;
+      hasUnsavedProgress = true;
+      cursorIdx = Math.min(flatWords.length, cursorIdx + 1);
+      updateSessionMetrics();
+      renderPage(pageCache[currentPage], idx);
+    }
     function peekCurrent() { if (!reverseKaraoke) return showToast('Semua kata sudah terlihat'); if (cursorIdx >= flatWords.length) return; sessionPeeks++; const idx = cursorIdx; peeking.add(idx); updateSessionMetrics(); renderPage(pageCache[currentPage]); setTimeout(() => { peeking.delete(idx); renderPage(pageCache[currentPage]); }, 2500); }
     function resetPage(inc = false) { if (inc) sessionRepeat++; revealed.clear(); peeking.clear(); cursorIdx = 0; updateSessionMetrics(); renderPage(pageCache[currentPage]); }
 
@@ -1467,18 +1478,71 @@
 
     async function requestPostSessionAiEvaluation() {
       const card = document.getElementById('ai-eval-card'); if (!card) return;
-      const { surah, ayah } = getCurrentSurahAndAyah(), mistakesSummary = sessionMistakeItems.map(m => `${m.surah}:${m.ayah} (${m.type})`).join(', ') || 'Tidak ada catatan spesifik';
-      const payload = { mode: 'post_session_tajwid_waqaf_note', pillar: sessionPillar, page: currentPage, surah, ayah, mistakesCount: sessionMistakes, peeksCount: sessionPeeks, durationSec: micElapsedSeconds, mistakes: sessionMistakeItems };
-      card.classList.remove('hidden'); card.innerHTML = `<div class="font-bold text-indigo-900">Menyiapkan kartu indikasi...</div>`;
+      const { surah, ayah } = getCurrentSurahAndAyah();
+      const juz = getJuzFromPage(currentPage);
+      const ev = evaluateJuzMutqinStatus(juz, userLogs.filter(l => Number(l.juz) === juz));
+      const mutqinJuzCount = new Set(
+        userLogs
+          .filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'))
+          .map(l => Number(l.juz))
+      ).size;
+
+      const mistakesSummary = sessionMistakeItems.map(m => `${m.surah}:${m.ayah} (${m.type})`).join(', ') || 'Tidak ada catatan spesifik';
+      const payload = {
+        mode: 'post_session_mudawamah_plan',
+        pillar: sessionPillar,
+        page: currentPage,
+        juz,
+        surah,
+        ayah,
+        mistakesCount: sessionMistakes,
+        peeksCount: sessionPeeks,
+        durationSec: micElapsedSeconds,
+        mutqinJuzCount,
+        juzCycle: {
+          roundCount: ev.roundCount,
+          isLatestGreen: ev.isLatestGreen,
+          statusLabel: ev.statusLabel
+        },
+        mistakes: sessionMistakeItems
+      };
+
+      card.classList.remove('hidden');
+      card.innerHTML = `<div class="font-bold text-indigo-900">Menyiapkan kartu evaluasi & rencana Mudawamah...</div>`;
+
       const cfg = getAiConfig();
       if (cfg.fallbackEnabled && cfg.proxyEndpoint) {
         try {
-          const res = await fetch(cfg.proxyEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-          if (res.ok) { const data = await res.json(); card.innerHTML = `<div class="font-bold text-indigo-900">✨ Indikasi Pasca-Sesi (Bukan Vonis)</div><div>${data?.note || data?.summary || 'Tinjau kembali waqaf dan panjang mad di titik rawan sesi ini.'}</div><div class="text-[9px] text-indigo-700">Titik: ${mistakesSummary}</div>`; return; }
+          const res = await fetch(cfg.proxyEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const noteText = data?.note || data?.summary || 'Tinjau kembali waqaf dan titik rawan sesi ini.';
+            card.innerHTML = `
+              <div class="font-bold text-indigo-900">✨ Evaluasi & Rencana Mudawamah (Bukan Vonis)</div>
+              <div class="whitespace-pre-line">${noteText}</div>
+              <div class="text-[9px] text-indigo-700">Juz ${juz} • ${ev.statusLabel} • Titik: ${mistakesSummary}</div>
+            `;
+            return;
+          }
         } catch (_) {}
       }
-      const localHint = sessionMistakes === 0 ? 'Bacaan relatif lancar tanpa mandeg tercatat. Tetap perhatikan mad akhir ayat & waqaf nafas.' : `Terdeteksi ${sessionMistakes}x mandeg/salah (${mistakesSummary}). Cek kembali tanda waqaf (waqaf mamnu'/jaiz) & sambungan ayat bersama mushaf/guru.`;
-      card.innerHTML = `<div class="font-bold text-indigo-900">✨ Kartu Evaluasi Indikasi (Lokal / Fallback)</div><div>${localHint}</div><div class="text-[9px] text-indigo-700">Catatan: evaluasi berbasis teks/log (bukan analisis akustik); hubungkan AI_PROXY_ENDPOINT untuk analisis AI penuh.</div>`;
+
+      const dailyMutqinQuota = mutqinJuzCount >= 21 ? 3 : (mutqinJuzCount >= 11 ? 2 : 1);
+      const localPlan = sessionPillar === 'Mutqin'
+        ? `Pelihara ${mutqinJuzCount} juz mutqin berurutan minimal ${dailyMutqinQuota} juz/hari (tartil ±40–45 mnt) & sisipkan random start pada halaman rawan.`
+        : (sessionMistakes <= 2
+            ? `Juz ${juz} (${ev.roundCount}/7 putaran) cenderung Hijau: genapkan 7 hari penuh sebelum ziyadah juz baru.`
+            : `Terdeteksi ${sessionMistakes}x rawan (${mistakesSummary}): tambah pengulangan (+3 hari bila Kuning; +3 lalu +4 hari bila Merah) & ulang dari awal halaman yang lupa.`);
+
+      card.innerHTML = `
+        <div class="font-bold text-indigo-900">✨ Kartu Evaluasi & Rencana (Fallback Mudawamah)</div>
+        <div>${localPlan}</div>
+        <div class="text-[9px] text-indigo-700">Catatan: evaluasi berbasis teks/log (bukan analisis akustik).</div>
+      `;
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
