@@ -781,38 +781,70 @@
       const state = loadJuzCycleState(juz);
       const range = getJuzRange(juz);
       const totalJuzPages = range.end - range.start + 1;
-      const rounds = state.completedRounds;
-      const roundCount = rounds.length;
-      const latestRound = rounds[rounds.length - 1] || null;
-      const latestLog = logsForJuz[0] || null;
+      const localRounds = Array.isArray(state.completedRounds) ? state.completedRounds : [];
 
-      const latestQuality = latestRound ? latestRound.quality : (latestLog?.quality || null);
-      const latestMistakes = latestRound ? latestRound.mistakesCount : (latestLog?.mistakes_count ?? 99);
-      const isLatestGreen = latestQuality === 'Hijau' && latestMistakes <= 2;
+      const cloudMutqinLogs = (logsForJuz || []).filter(
+        l => Number(l.juz) === Number(juz) && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin')
+      );
+      const cloudRoundCount = cloudMutqinLogs.length;
+      const roundCount = Math.max(localRounds.length, cloudRoundCount);
+
+      const latestRound = localRounds.length ? localRounds[localRounds.length - 1] : null;
+      const latestCloudMutqin = cloudMutqinLogs[0] || null;
+      const latestLog = latestCloudMutqin || (logsForJuz && logsForJuz[0]) || null;
+
+      let latestQuality = null;
+      let latestMistakes = 99;
+      if (latestRound && latestCloudMutqin) {
+        const rTs = Number(latestRound.ts || 0);
+        const cTs = new Date(latestCloudMutqin.created_at).getTime() || 0;
+        if (cTs >= rTs) {
+          latestQuality = latestCloudMutqin.quality || null;
+          latestMistakes = latestCloudMutqin.mistakes_count ?? 0;
+        } else {
+          latestQuality = latestRound.quality || null;
+          latestMistakes = latestRound.mistakesCount ?? 0;
+        }
+      } else if (latestCloudMutqin) {
+        latestQuality = latestCloudMutqin.quality || null;
+        latestMistakes = latestCloudMutqin.mistakes_count ?? 0;
+      } else if (latestRound) {
+        latestQuality = latestRound.quality || null;
+        latestMistakes = latestRound.mistakesCount ?? 0;
+      } else if (latestLog) {
+        latestQuality = latestLog.quality || null;
+        latestMistakes = latestLog.mistakes_count ?? 99;
+      }
+
+      const isLatestGreen = latestQuality === 'Hijau' && Number(latestMistakes) <= 2;
 
       let hasGapDay = false;
-      for (let i = 1; i < rounds.length; i++) {
-        if (dayDiffLocal(rounds[i - 1].day, rounds[i].day) > 1) {
+      for (let i = 1; i < localRounds.length; i++) {
+        if (dayDiffLocal(localRounds[i - 1].day, localRounds[i].day) > 1) {
           hasGapDay = true;
           break;
         }
       }
 
       const enoughRounds = roundCount >= 7;
-      const isMutqin = enoughRounds && isLatestGreen;
+      const isMutqin = (enoughRounds && isLatestGreen) || (cloudRoundCount > 0 && isLatestGreen && localRounds.length === 0 && cloudRoundCount >= 7);
 
       let statusLabel = `Belum Mutqin (${roundCount}/7 Putaran)`;
-      if (isMutqin && !hasGapDay) statusLabel = 'Mutqin (7×+ & Hijau)';
-      else if (isMutqin && hasGapDay) statusLabel = 'Mutqin (Tuntas Bertahap & Hijau)';
+      if (enoughRounds && isLatestGreen && !hasGapDay) statusLabel = 'Mutqin (7×+ & Hijau)';
+      else if (enoughRounds && isLatestGreen && hasGapDay) statusLabel = 'Mutqin (Tuntas Bertahap & Hijau)';
+      else if (cloudRoundCount > 0 && !enoughRounds) statusLabel = `Riwayat Cloud ${cloudRoundCount}× • Target 7× Putaran`;
       else if (enoughRounds && !isLatestGreen) statusLabel = 'Belum Mutqin (Wajib Hijau ≤2 salah)';
 
       return {
         juz,
         roundCount,
+        cloudRoundCount,
+        localRoundCount: localRounds.length,
         enoughRounds,
         isLatestGreen,
         hasGapDay,
         isMutqin,
+        isCloudLegacy: cloudRoundCount > 0 && localRounds.length === 0,
         statusLabel,
         coveredCount: state.coveredPages.length,
         totalJuzPages,
@@ -1162,7 +1194,7 @@
     }
 
     function updateDashboardUI() {
-      const mutqinQualified = JUZ_RANGES.map(r => evaluateJuzMutqinStatus(r.juz, userLogs.filter(l => l.juz === r.juz))).filter(e => e.isMutqin);
+      const mutqinQualified = JUZ_RANGES.map(r => evaluateJuzMutqinStatus(r.juz, userLogs.filter(l => Number(l.juz) === r.juz))).filter(e => e.isMutqin || e.cloudRoundCount > 0);
       document.getElementById('stat-combined-mutqin').textContent = `${mutqinQualified.length} / 30 Juz`;
       document.getElementById('stat-mutqin-pages-sub').textContent = `${mutqinQualified.length * 20} / 604 Hal`;
 
@@ -1228,12 +1260,15 @@
       }
 
       juzItems.forEach(item => {
+        const isQualifiedOrCloud = item.isMutqin || item.cloudRoundCount > 0;
         const statusBadge = item.isMutqin
           ? `<span class="text-[9px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">✅ Mutqin</span>`
-          : `<span class="text-[9px] bg-amber-50 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-200">⏳ Belum Mutqin</span>`;
+          : (item.cloudRoundCount > 0
+              ? `<span class="text-[9px] bg-teal-50 text-teal-800 font-bold px-2 py-0.5 rounded-full border border-teal-200">☁️ ${item.cloudRoundCount}× Cloud</span>`
+              : `<span class="text-[9px] bg-amber-50 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-200">⏳ Belum Mutqin</span>`);
 
         const pct = item.totalJuzPages ? Math.round((item.coveredCount / item.totalJuzPages) * 100) : 0;
-        const evalHTML = item.isMutqin
+        const evalHTML = isQualifiedOrCloud
           ? `<div class="mt-2 bg-emerald-50/90 border border-emerald-200 p-2 rounded-xl text-[10px] text-emerald-800 font-bold">🟢 ${item.statusLabel}</div>`
           : `<div class="mt-2 bg-amber-50/80 border border-amber-200 p-2 rounded-xl text-[10px] text-amber-900 space-y-1">
               <div class="font-bold">⚠️ ${item.statusLabel}</div>
@@ -1242,7 +1277,7 @@
 
         const card = document.createElement('div');
         card.className = 'bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1.5';
-        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-teal-50 text-teal-800 px-1.5 py-0.5 rounded-full border border-teal-200">🔄 ${item.roundCount}/7 Putaran</span></div><p class="text-[10px] text-slate-400">Syarat: 7× putaran + putaran akhir Hijau</p></div></div><div>${statusBadge}</div></div>${evalHTML}`;
+        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-teal-50 text-teal-800 px-1.5 py-0.5 rounded-full border border-teal-200">🔄 ${item.roundCount}/7 Putaran</span></div><p class="text-[10px] text-slate-400">Cloud: ${item.cloudRoundCount}× • Siklus lokal: ${item.localRoundCount}× (syarat 7× + Hijau)</p></div></div><div>${statusBadge}</div></div>${evalHTML}`;
         listContainer.appendChild(card);
       });
 
