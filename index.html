@@ -375,6 +375,7 @@
               <span id="juz-cycle-pages">0 / 20 hal</span>
               <span id="juz-cycle-status" class="font-semibold">Toleransi lintas hari: 1 hari</span>
             </div>
+            <div id="juz-cycle-pending" class="hidden pt-1.5 mt-1 border-t border-teal-200 space-y-1"></div>
           </div>
 
           
@@ -820,6 +821,31 @@
       document.getElementById('juz-cycle-pages').textContent = `${ev.coveredCount} / ${ev.totalJuzPages} hal (${pct}%)`;
       document.getElementById('juz-cycle-status').textContent = ev.isMutqin ? '✅ Mutqin Terpenuhi' : (ev.startedDay ? `Mulai ${ev.startedDay} • Toleransi +1 hari` : 'Toleransi lintas hari: 1 hari');
       banner.classList.remove('hidden');
+      renderPendingJuzCycles(juz);
+    }
+
+    /* Cicilan juz lain yang belum selesai (masih dalam toleransi 1 hari) tetap ditampilkan,
+       supaya tidak "hilang" saat pindah ke juz lain. */
+    function renderPendingJuzCycles(currentJuz) {
+      const box = document.getElementById('juz-cycle-pending'); if (!box) return;
+      const today = dayKeyLocal(), rows = [];
+      JUZ_RANGES.forEach(r => {
+        if (r.juz === currentJuz) return;
+        const st = loadJuzCycleState(r.juz); if (!st.startedDay || !st.coveredPages.length) return;
+        const gap = dayDiffLocal(st.startedDay, today); if (gap > 1) return;           // sudah lewat toleransi
+        const total = r.end - r.start + 1, done = st.coveredPages.length, pct = Math.round(done / total * 100);
+        const covered = new Set(st.coveredPages); let next = r.start; while (next < r.end && covered.has(next)) next++;
+        rows.push(`<div class="flex items-center gap-2 text-[9px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+          <div class="flex-1 min-w-0"><div class="font-bold">⏳ Juz ${r.juz} belum selesai • ${done}/${total} hal (${pct}%)</div>
+          <div class="text-amber-700">${gap === 0 ? 'Batas lanjut: besok' : '⚠️ Batas lanjut: hari ini'}</div></div>
+          <button type="button" onclick="resumePendingJuz(${r.juz}, ${next})" class="shrink-0 bg-amber-600 text-white font-bold px-2 py-1 rounded-lg text-[9px]">Lanjut Hal ${next}</button></div>`);
+      });
+      box.innerHTML = rows.join(''); box.classList.toggle('hidden', !rows.length);
+    }
+    async function resumePendingJuz(juz, page) {
+      if (micOn) return showToast('Matikan mic dulu agar bacaan juz ini tersimpan, lalu pilih lanjut.', true);
+      if (hasUnsavedProgress) await commitMurajaahToCloud(true);
+      loadQPC2Page(page);
     }
 
     const THEME_STORAGE_KEY = 'mudawamah_theme_mode';
