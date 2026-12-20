@@ -859,7 +859,16 @@
       document.getElementById('header-role-badge').classList.toggle('hidden', !isAdmin);
       document.getElementById('nav-btn-admin').classList.toggle('hidden', !isAdmin);
       if (isAdmin) loadAdminData();
-      await fetchUserLogs(); updateDashboardUI(); loadQPC2Page(1);
+      await fetchUserLogs(); function getCloudRoundsByJuz(logs) {
+  const map = new Map();
+  (logs || []).forEach(l => {
+    if (!l.juz) return;
+    if (l.pillar !== 'Mutqin' && l.pillar !== 'Hafizh Mutqin' && l.pillar !== 'Ulang 7 Hari') return;
+    const j = Number(l.juz);
+    map.set(j, (map.get(j) || 0) + 1);
+  });
+  return map;
+}updateDashboardUI(); loadQPC2Page(1);
     }
 
     async function loadUserProfile(authUser) {
