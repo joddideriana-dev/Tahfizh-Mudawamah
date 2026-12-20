@@ -2,181 +2,274 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Tahfizh Tracker Mudawamah + Muraja'ah QPC1</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0d9488">
+  <meta name="theme-color" content="#1e6e63">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    /* Palet harmoni: zamrud (teal) + emas (amber) + netral hijau-abu (slate).
+       Semua kelas Tailwind yang sudah dipakai HTML/JS otomatis ikut berubah warna. */
+    tailwind.config = {
+      theme: { extend: {
+        fontFamily: { sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+        colors: {
+          teal:    { 50:'#eef7f5',100:'#d5ece7',200:'#aedad1',300:'#7ec1b6',400:'#4ca294',500:'#2c8678',600:'#1e6e63',700:'#185a52',800:'#134842',900:'#0e3834',950:'#072220' },
+          slate:   { 50:'#f5f8f7',100:'#eaf0ee',200:'#d9e2df',300:'#bccac6',400:'#7e938e',500:'#667c77',600:'#4b605b',700:'#364a46',800:'#233430',900:'#14211f',950:'#0b1413' },
+          amber:   { 50:'#fbf6e6',100:'#f6ebc3',200:'#ecd78f',300:'#e0bf5a',400:'#d3a63a',500:'#ad7f1f',600:'#9a6f19',700:'#7a5514',800:'#5e4213',900:'#473213',950:'#2b1f0a' },
+          indigo:  { 50:'#eff4f8',100:'#dce7ef',200:'#bcd0de',300:'#92b2c8',400:'#6490ac',500:'#4a7490',600:'#3a5e78',700:'#2f4c62',800:'#263e50',900:'#1d3040',950:'#111d27' },
+          emerald: { 50:'#eef8f1',100:'#d6eedd',200:'#b0ddbf',300:'#82c69a',400:'#52aa75',500:'#339058',600:'#28744a',700:'#215c3c',800:'#1b4a32',900:'#153a28',950:'#0b2318' },
+          orange:  { 50:'#fdf2e9',100:'#fae0cb',200:'#f4c29a',300:'#ec9f66',400:'#e07e3c',500:'#cc6522',600:'#b0511a',700:'#8c4117',800:'#6e3516',900:'#582d14',950:'#33190b' },
+          rose:    { 50:'#fdf0f0',100:'#fadddd',200:'#f4bcbc',300:'#eb9393',400:'#dd6767',500:'#c94646',600:'#ae3535',700:'#8e2c2c',800:'#732727',900:'#5f2424',950:'#331212' }
+        }
+      } }
+    };
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; transition: background-color 0.2s ease, color 0.2s ease; }
-    .font-arabic { font-family: 'Amiri', serif; }
+    /* =====================================================
+       TOKEN WARNA — Zamrud (primer) + Emas (aksen) + Netral hijau-abu
+       ===================================================== */
+    :root {
+      --brand: #1e6e63;
+      --brand-deep: #134842;
+      --brand-ink: #0e3834;
+      --gold: #b98a24;
+      --gold-line: rgba(185, 138, 36, 0.16);
+      --paper: #fcf9f1;
+      --paper-ring: #fcf9f1;
+      --mushaf-ink: #14211f;
+      --shell: #f4f7f6;
+      --shadow-tint: 19, 72, 66;
+      --mushaf-fs: 1.18rem;
+    }
+
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .font-arabic { font-family: 'Amiri', 'Scheherazade New', serif; }
     ::-webkit-scrollbar { width: 4px; height: 4px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-track { background: #eaf0ee; }
+    ::-webkit-scrollbar-thumb { background: #bccac6; border-radius: 4px; }
     .dome-shape { border-bottom-left-radius: 2rem; border-bottom-right-radius: 2rem; }
 
+    /* ---------- Cangkang aplikasi ---------- */
     .phone-shell {
       max-width: 430px;
       margin: 0 auto;
       min-height: 100vh;
-      background: #f8fafc;
-      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+      min-height: 100dvh;
+      background: var(--shell);
+      box-shadow: 0 0 0 1px rgba(var(--shadow-tint), 0.06), 0 24px 60px -24px rgba(var(--shadow-tint), 0.35);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
       transition: background-color 0.2s ease, color 0.2s ease;
     }
+    #auth-screen { min-height: 100vh; min-height: 100dvh; }
+    #main-dashboard { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
 
+    /* ---------- Mushaf ---------- */
     .mushaf-frame {
-      background: #fdfaf2;
-      border: 2.5px solid #c59b27;
+      position: relative;
+      color: var(--mushaf-ink);
+      background-color: var(--paper);
+      background-image: radial-gradient(120% 70% at 50% 0%, rgba(185, 138, 36, 0.08), transparent 65%);
+      border: 2.5px solid var(--gold);
       box-shadow:
-        inset 0 0 0 1.5px #0f766e,
-        inset 0 0 0 4.5px #fdfaf2,
-        inset 0 0 0 5.5px #c59b27;
-      border-radius: 1rem;
+        inset 0 0 0 1.5px var(--brand),
+        inset 0 0 0 4.5px var(--paper-ring),
+        inset 0 0 0 5.5px var(--gold),
+        0 14px 30px -18px rgba(var(--shadow-tint), 0.45);
+      border-radius: 1.1rem;
       transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .surah-cartouche {
-      background: linear-gradient(90deg, rgba(15, 118, 110, 0.12), rgba(197, 155, 39, 0.22), rgba(15, 118, 110, 0.12));
-      border: 1.5px solid #c59b27;
+      background: linear-gradient(90deg, rgba(30, 110, 99, 0.10), rgba(185, 138, 36, 0.24), rgba(30, 110, 99, 0.10));
+      border: 1.5px solid var(--gold);
       border-radius: 999px;
       padding: 0.12rem 0.75rem;
       text-align: center;
-      margin: 0.2rem 0;
+      margin: 0.25rem 0;
+      box-shadow: inset 0 0 0 2px var(--paper-ring), inset 0 0 0 2.75px rgba(185, 138, 36, 0.4);
     }
     .basmallah-row {
       text-align: center;
       font-size: 1rem;
       font-weight: 700;
-      color: #0f766e;
+      color: var(--brand);
       margin: 0.1rem 0 0.2rem;
     }
+    /* Setiap baris WAJIB muat penuh: ukuran huruf dihitung ulang oleh fitMushafLines().
+       overflow dibiarkan visible agar harakat atas/bawah tidak terpotong. */
     .mushaf-line {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: nowrap;
       gap: 0.12rem;
-      line-height: 1.85;
+      line-height: 1.95;
       padding: 0.08rem 0;
-      border-bottom: 1px dashed rgba(197, 155, 39, 0.2);
-      overflow-x: auto;
-      scrollbar-width: none;
+      border-bottom: 1px dashed var(--gold-line);
+      overflow: visible;
     }
-    .mushaf-line::-webkit-scrollbar { display: none; }
-    .mushaf-line.center-line {
-      justify-content: center;
-      gap: 0.35rem;
-    }
+    .mushaf-line.center-line { justify-content: center; gap: 0.35rem; }
     .word-chip {
       display: inline-block;
       padding: 0 1.5px;
-      border-radius: 4px;
+      /* border selalu ada (transparan) + margin negatif => lebar tetap saat kata disembunyikan/dibuka */
+      border: 1px solid transparent;
+      margin: -1px;
+      border-radius: 5px;
       cursor: pointer;
       white-space: nowrap;
-      font-size: 1.18rem;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      font-size: var(--mushaf-fs, 1.18rem);
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
-    .word-chip:hover { background: rgba(197, 155, 39, 0.2); }
-    .word-chip.cursor-active { outline: 1.5px dashed #0d9488; outline-offset: 1px; }
+    .word-chip:hover { background: rgba(185, 138, 36, 0.18); }
+    .word-chip.cursor-active { outline: 1.5px solid rgba(30, 110, 99, 0.75); outline-offset: 1px; background: rgba(30, 110, 99, 0.08); }
     .word-chip.hidden-word {
       color: transparent;
-      background: rgba(197, 155, 39, 0.15);
-      border: 1px dashed rgba(197, 155, 39, 0.45);
+      background: rgba(185, 138, 36, 0.14);
+      border-color: rgba(185, 138, 36, 0.45);
+      border-style: dashed;
     }
-    .word-chip.peeking {
-      color: #b45309 !important;
-      background: rgba(245, 158, 11, 0.2) !important;
-    }
-    .word-chip.revealed-flash { background: rgba(13, 148, 136, 0.18); }
+    .word-chip.peeking { color: #8a5f12 !important; background: rgba(185, 138, 36, 0.22) !important; }
+    .word-chip.revealed-flash { background: rgba(30, 110, 99, 0.2); }
 
-    /* ========== MODE MALAM (DARK THEME) ========== */
-    html[data-theme="dark"] body {
-      background-color: #020617 !important;
-      color: #e2e8f0 !important;
+    /* =====================================================
+       POLES TAMPILAN (hanya visual — tidak menyentuh logika)
+       ===================================================== */
+    html body .shadow-sm { box-shadow: 0 1px 2px rgba(var(--shadow-tint), 0.05), 0 8px 20px -12px rgba(var(--shadow-tint), 0.2); }
+    html body .shadow-md { box-shadow: 0 2px 4px rgba(var(--shadow-tint), 0.08), 0 12px 24px -12px rgba(var(--shadow-tint), 0.35); }
+    html body .shadow-lg { box-shadow: 0 -10px 28px -14px rgba(var(--shadow-tint), 0.28); }
+    html body .shadow-xl { box-shadow: 0 14px 34px -12px rgba(var(--shadow-tint), 0.5); }
+    html body .shadow-2xl { box-shadow: 0 30px 60px -22px rgba(6, 28, 26, 0.6); }
+
+    button { transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.6; }
+
+    /* tombol solid: kilau tipis agar terasa berdimensi */
+    html body button.text-white {
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0) 65%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 14px -9px rgba(var(--shadow-tint), 0.7);
     }
-    html[data-theme="dark"] ::-webkit-scrollbar-track { background: #0f172a; }
-    html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #334155; }
-    html[data-theme="dark"] .phone-shell {
-      background: #0b1220 !important;
-      color: #e2e8f0 !important;
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+
+    html body :focus-visible { outline: 2px solid rgba(30, 110, 99, 0.6); outline-offset: 2px; }
+    html body input:focus, html body select:focus, html body textarea:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(30, 110, 99, 0.16);
     }
-    html[data-theme="dark"] .mushaf-frame {
-      background: #111c30 !important;
-      border-color: #8a6d1d !important;
-      box-shadow:
-        inset 0 0 0 1.5px #14b8a6,
-        inset 0 0 0 4.5px #111c30,
-        inset 0 0 0 5.5px #8a6d1d !important;
-      color: #f1f5f9 !important;
+
+    /* Header */
+    html body #app-profile-header {
+      background-image:
+        radial-gradient(120% 150% at 100% 0%, rgba(185, 138, 36, 0.30), transparent 55%),
+        linear-gradient(135deg, #1e6e63 0%, #134842 100%);
+      box-shadow: 0 12px 26px -16px rgba(var(--shadow-tint), 0.8);
     }
+
+    /* Layar masuk: pola bintang delapan sebagai satu-satunya ornamen */
+    html body #auth-screen {
+      background-image:
+        radial-gradient(90% 55% at 50% 0%, rgba(185, 138, 36, 0.28), transparent 62%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.075' stroke-width='1'%3E%3Crect x='12' y='12' width='32' height='32'/%3E%3Crect x='12' y='12' width='32' height='32' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E"),
+        linear-gradient(180deg, #1e6e63 0%, #0e3834 100%);
+    }
+    #auth-screen > div { border: 1px solid rgba(185, 138, 36, 0.35); }
+    #auth-screen h1 { letter-spacing: -0.01em; }
+
+    /* Navigasi bawah */
+    .phone-shell nav { padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px)); border-top-color: rgba(var(--shadow-tint), 0.1); }
+    .nav-btn { padding: 0.3rem 0.95rem; border-radius: 14px; transition: background-color 0.18s ease, color 0.18s ease; }
+    .nav-btn.text-teal-600 { background: rgba(30, 110, 99, 0.1); }
+
+    /* Pilihan pilar & panel */
+    .spillar-btn.bg-teal-600 { box-shadow: 0 6px 14px -8px rgba(var(--shadow-tint), 0.8); }
+    #juz-cycle-bar { background-image: linear-gradient(90deg, #1e6e63, #4ca294); }
+    #mic-timer, #m-repeat, #m-peek, #m-mistake { letter-spacing: 0.01em; }
+
+    /* =====================================================
+       MODE MALAM (DARK THEME)
+       ===================================================== */
+    html[data-theme="dark"] {
+      --paper: #0f1d1a;
+      --paper-ring: #0f1d1a;
+      --gold: #8f7020;
+      --gold-line: rgba(185, 138, 36, 0.22);
+      --brand: #2fa795;
+      --mushaf-ink: #eef5f3;
+      --shell: #0b1715;
+      --shadow-tint: 0, 0, 0;
+    }
+    html[data-theme="dark"] body { background-color: #06100e !important; color: #e4efec !important; }
+    html[data-theme="dark"] ::-webkit-scrollbar-track { background: #0e1b19; }
+    html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2f4743; }
+    html[data-theme="dark"] .phone-shell { background: #0b1715 !important; color: #e4efec !important; box-shadow: 0 0 0 1px rgba(255,255,255,0.04), 0 24px 60px -24px rgba(0, 0, 0, 0.8); }
+    html[data-theme="dark"] .mushaf-frame { background-image: radial-gradient(120% 70% at 50% 0%, rgba(185, 138, 36, 0.07), transparent 65%); }
     html[data-theme="dark"] .surah-cartouche {
-      background: linear-gradient(90deg, rgba(20, 184, 166, 0.18), rgba(197, 155, 39, 0.22), rgba(20, 184, 166, 0.18));
-      border-color: #a17c22;
-      color: #5eead4 !important;
+      background: linear-gradient(90deg, rgba(47, 167, 149, 0.18), rgba(185, 138, 36, 0.22), rgba(47, 167, 149, 0.18));
+      color: #86d6c8 !important;
     }
-    html[data-theme="dark"] .basmallah-row {
-      color: #5eead4 !important;
-    }
-    html[data-theme="dark"] .word-chip.hidden-word {
-      color: transparent !important;
-      background: rgba(148, 163, 184, 0.12);
-      border-color: rgba(197, 155, 39, 0.35);
-    }
-    html[data-theme="dark"] .word-chip.peeking {
-      color: #fde68a !important;
-      background: rgba(217, 119, 6, 0.35) !important;
-    }
-    html[data-theme="dark"] .bg-white {
-      background-color: #131f33 !important;
-    }
-    html[data-theme="dark"] .bg-white\/95 {
-      background-color: rgba(15, 23, 42, 0.95) !important;
-    }
-    html[data-theme="dark"] .bg-slate-50 {
-      background-color: #0f172a !important;
-    }
-    html[data-theme="dark"] .bg-slate-100 {
-      background-color: #1e293b !important;
-    }
+    html[data-theme="dark"] .basmallah-row { color: #86d6c8 !important; }
+    html[data-theme="dark"] .word-chip.hidden-word { color: transparent !important; background: rgba(148, 163, 184, 0.10); border-color: rgba(185, 138, 36, 0.35); }
+    html[data-theme="dark"] .word-chip.peeking { color: #f3dc8f !important; background: rgba(185, 138, 36, 0.32) !important; }
+    html[data-theme="dark"] .word-chip.cursor-active { outline-color: rgba(134, 214, 200, 0.85); background: rgba(47, 167, 149, 0.14); }
+    html[data-theme="dark"] .word-chip.revealed-flash { background: rgba(47, 167, 149, 0.25); }
+
+    html[data-theme="dark"] .bg-white { background-color: #11201d !important; }
+    html[data-theme="dark"] .bg-white\/95 { background-color: rgba(11, 23, 21, 0.95) !important; }
+    html[data-theme="dark"] .bg-slate-50 { background-color: #0e1b19 !important; }
+    html[data-theme="dark"] .bg-slate-100 { background-color: #1a2d29 !important; }
     html[data-theme="dark"] .border-slate-100,
     html[data-theme="dark"] .border-slate-200,
-    html[data-theme="dark"] .border-slate-200\/80 {
-      border-color: #24344d !important;
-    }
+    html[data-theme="dark"] .border-slate-200\/80 { border-color: #223832 !important; }
     html[data-theme="dark"] .text-slate-800,
-    html[data-theme="dark"] .text-slate-700 {
-      color: #e2e8f0 !important;
-    }
+    html[data-theme="dark"] .text-slate-700 { color: #e4efec !important; }
     html[data-theme="dark"] .text-slate-600,
-    html[data-theme="dark"] .text-slate-500 {
-      color: #94a3b8 !important;
-    }
+    html[data-theme="dark"] .text-slate-500 { color: #9bb1ac !important; }
+    html[data-theme="dark"] .text-teal-900,
     html[data-theme="dark"] .text-teal-800,
     html[data-theme="dark"] .text-teal-700,
-    html[data-theme="dark"] .text-teal-900 {
-      color: #5eead4 !important;
-    }
+    html[data-theme="dark"] .text-teal-600 { color: #86d6c8 !important; }
+
+    /* kotak berwarna pastel -> tint transparan agar tidak menyilaukan */
+    html[data-theme="dark"] [class~="bg-teal-50"], html[data-theme="dark"] [class~="bg-teal-50/60"], html[data-theme="dark"] [class~="bg-teal-50/80"], html[data-theme="dark"] [class~="bg-teal-100"] { background-color: rgba(76, 162, 148, 0.13) !important; }
+    html[data-theme="dark"] [class~="bg-amber-50"], html[data-theme="dark"] [class~="bg-amber-50/60"], html[data-theme="dark"] [class~="bg-amber-50/70"], html[data-theme="dark"] [class~="bg-amber-50/80"], html[data-theme="dark"] [class~="bg-amber-50/90"], html[data-theme="dark"] [class~="bg-amber-100"] { background-color: rgba(211, 166, 58, 0.13) !important; }
+    html[data-theme="dark"] [class~="bg-indigo-50"], html[data-theme="dark"] [class~="bg-indigo-50/60"], html[data-theme="dark"] [class~="bg-indigo-50/70"], html[data-theme="dark"] [class~="bg-indigo-100"] { background-color: rgba(100, 144, 172, 0.15) !important; }
+    html[data-theme="dark"] [class~="bg-emerald-50"], html[data-theme="dark"] [class~="bg-emerald-50/90"] { background-color: rgba(82, 170, 117, 0.14) !important; }
+    html[data-theme="dark"] [class~="bg-orange-50"], html[data-theme="dark"] [class~="bg-orange-50/70"] { background-color: rgba(224, 126, 60, 0.14) !important; }
+    html[data-theme="dark"] [class~="bg-rose-50"] { background-color: rgba(221, 103, 103, 0.14) !important; }
+    html[data-theme="dark"] [class*="border-teal-100"], html[data-theme="dark"] [class*="border-teal-200"] { border-color: rgba(76, 162, 148, 0.3) !important; }
+    html[data-theme="dark"] [class*="border-amber-100"], html[data-theme="dark"] [class*="border-amber-200"], html[data-theme="dark"] [class*="border-amber-300"], html[data-theme="dark"] [class*="border-orange-100"], html[data-theme="dark"] [class*="border-orange-200"] { border-color: rgba(211, 166, 58, 0.32) !important; }
+    html[data-theme="dark"] [class*="border-indigo-"] { border-color: rgba(100, 144, 172, 0.34) !important; }
+    html[data-theme="dark"] [class*="border-emerald-"] { border-color: rgba(82, 170, 117, 0.34) !important; }
+    html[data-theme="dark"] [class*="border-rose-"] { border-color: rgba(221, 103, 103, 0.34) !important; }
+    html[data-theme="dark"] [class*="text-amber-6"], html[data-theme="dark"] [class*="text-amber-7"], html[data-theme="dark"] [class*="text-amber-8"], html[data-theme="dark"] [class*="text-amber-9"] { color: #e6c668 !important; }
+    html[data-theme="dark"] [class*="text-orange-"] { color: #f0b27e !important; }
+    html[data-theme="dark"] [class*="text-indigo-"] { color: #a9c6da !important; }
+    html[data-theme="dark"] [class*="text-emerald-"] { color: #8fd4a9 !important; }
+    html[data-theme="dark"] [class*="text-rose-"] { color: #f19a9a !important; }
+
     html[data-theme="dark"] input,
     html[data-theme="dark"] select,
-    html[data-theme="dark"] textarea {
-      background-color: #0f172a !important;
-      color: #f1f5f9 !important;
-      border-color: #334155 !important;
-    }
-    html[data-theme="dark"] #mandeg-rewind-bar {
-      background-color: rgba(120, 53, 15, 0.28) !important;
-      border-color: rgba(245, 158, 11, 0.45) !important;
-    }
-    html[data-theme="dark"] #mandeg-rewind-bar .mandeg-label {
-      color: #fde68a !important;
-    }
-    html[data-theme="dark"] #voice-monitor {
-      background-color: #0f172a !important;
-      border-color: #334155 !important;
+    html[data-theme="dark"] textarea { background-color: #0e1b19 !important; color: #eef5f3 !important; border-color: #2a403b !important; }
+    html[data-theme="dark"] #mandeg-rewind-bar { background-color: rgba(185, 138, 36, 0.14) !important; border-color: rgba(211, 166, 58, 0.4) !important; }
+    html[data-theme="dark"] #mandeg-rewind-bar .mandeg-label { color: #f3dc8f !important; }
+    html[data-theme="dark"] #voice-monitor { background-color: #0e1b19 !important; border-color: #2a403b !important; }
+    html[data-theme="dark"] .nav-btn.text-teal-600 { background: rgba(134, 214, 200, 0.12); }
+    html[data-theme="dark"] #auth-screen > div { border-color: rgba(185, 138, 36, 0.3); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     }
   </style>
 </head>
@@ -666,7 +759,7 @@
       const normalized = mode === 'dark' ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', normalized);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', normalized === 'dark' ? '#0b1220' : '#0d9488');
+      if (metaTheme) metaTheme.setAttribute('content', normalized === 'dark' ? '#0b1715' : '#1e6e63');
       document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
         btn.textContent = normalized === 'dark' ? '☀️' : '🌙';
         btn.title = normalized === 'dark' ? 'Ganti ke Mode Siang' : 'Ganti ke Mode Malam';
@@ -1040,7 +1133,7 @@
       document.getElementById('stat-period-mutqin').textContent = `${filtered.filter(l => l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin').length} Kali`;
       const ctx = document.getElementById('periodChart')?.getContext('2d'); if (!ctx) return;
       if (chartInstance) chartInstance.destroy();
-      chartInstance = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Ziyadah', data: zData.map(v => parseFloat(v.toFixed(1))), backgroundColor: '#0d9488', borderRadius: 5 }, { label: 'Ulang 7 Hari', data: uData, backgroundColor: '#6366f1', borderRadius: 5 }, { label: 'Mutqin', data: mData, backgroundColor: '#f59e0b', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 8, font: { size: 9, weight: 'bold' } } } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } } });
+      chartInstance = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Ziyadah', data: zData.map(v => parseFloat(v.toFixed(1))), backgroundColor: '#1e6e63', borderRadius: 5 }, { label: 'Ulang 7 Hari', data: uData, backgroundColor: '#3a5e78', borderRadius: 5 }, { label: 'Mutqin', data: mData, backgroundColor: '#ad7f1f', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 8, font: { size: 9, weight: 'bold' } } } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } } });
     }
 
     async function loadAdminData() {
@@ -1100,7 +1193,7 @@
       const rankedAll = Array.from(statsMap.values()).sort((a, b) => b[activeAdminTrafficPeriod] - a[activeAdminTrafficPeriod] || b.all - a.all), rankedChart = rankedAll.slice(0, 10);
       if (tbody) tbody.innerHTML = rankedAll.length ? rankedAll.map(r => `<tr><td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">${r.name}</td><td class="py-1.5 px-2 text-center font-mono">${r.day}</td><td class="py-1.5 px-2 text-center font-mono">${r.week}</td><td class="py-1.5 px-2 text-center font-mono">${r.month}</td><td class="py-1.5 px-2 text-center font-mono">${r.year}</td><td class="py-1.5 px-2 text-center font-mono font-bold text-teal-700">${r.all}</td></tr>`).join('') : '<tr><td colspan="6" class="py-3 text-center text-slate-400 italic">Belum ada data traffic.</td></tr>';
       if (adminTrafficChartInstance) adminTrafficChartInstance.destroy();
-      adminTrafficChartInstance = new Chart(canvas.getContext('2d'), { type: 'bar', data: { labels: rankedChart.map(r => r.name), datasets: [{ label: `Traffic (${activeAdminTrafficPeriod.toUpperCase()})`, data: rankedChart.map(r => r[activeAdminTrafficPeriod] ?? r.all), backgroundColor: '#0d9488', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y}x setoran` } } }, scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+      adminTrafficChartInstance = new Chart(canvas.getContext('2d'), { type: 'bar', data: { labels: rankedChart.map(r => r.name), datasets: [{ label: `Traffic (${activeAdminTrafficPeriod.toUpperCase()})`, data: rankedChart.map(r => r[activeAdminTrafficPeriod] ?? r.all), backgroundColor: '#1e6e63', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y}x setoran` } } }, scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     }
 
     function getAdminLeaderboardData() {
@@ -1277,6 +1370,42 @@
     function prepareActivePageIndex() { activePageNormalizedWords = flatWords.map(w => ({ idx: w.idx, norm: normalizeArabic(w.word).replace(/\s+/g, ''), ayah: (w.location || '').split(':')[1] || '' })); }
     function updateSessionMetrics() { document.getElementById('m-repeat').textContent = `Putaran: ${sessionRepeat}x`; document.getElementById('m-mistake').textContent = `Salah: ${sessionMistakes}`; document.getElementById('m-peek').textContent = `Intip: ${sessionPeeks}`; }
 
+
+    /* ===== Muat-pas baris mushaf (perbaikan teks terpotong di HP) =====
+       Dulu: ukuran huruf tetap + overflow tersembunyi => awal/ujung baris terpotong di layar sempit.
+       Sekarang: ukuran huruf dihitung agar baris terlebar PERSIS muat; seluruh halaman memakai ukuran sama. */
+    const MUSHAF_MIN_FS = 9;
+    function mushafLineNeed(line) {
+      const kids = line.children; if (!kids.length) return 0;
+      const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
+      let w = gap * (kids.length - 1);
+      for (let i = 0; i < kids.length; i++) w += kids[i].getBoundingClientRect().width;
+      return w;
+    }
+    function fitMushafLines() {
+      const wrap = document.getElementById('mushaf-lines'); if (!wrap) return;
+      const lines = wrap.querySelectorAll('.mushaf-line'); if (!lines.length) return;
+      let fs = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) * 1.18;
+      for (let i = 0; i < 8; i++) {
+        wrap.style.setProperty('--mushaf-fs', fs.toFixed(2) + 'px');
+        let worst = 1;
+        lines.forEach(l => { const avail = l.clientWidth, need = mushafLineNeed(l); if (avail > 0 && need > avail) worst = Math.min(worst, avail / need); });
+        if (worst >= 1 || fs <= MUSHAF_MIN_FS) break;
+        fs = Math.max(MUSHAF_MIN_FS, fs * worst * 0.99);
+      }
+    }
+    (function setupMushafAutoFit() {
+      const wrap = document.getElementById('mushaf-lines'); if (!wrap) return;
+      let lastW = -1;
+      const refit = () => { const w = wrap.clientWidth; if (w !== lastW) { lastW = w; fitMushafLines(); } };
+      if (window.ResizeObserver) new ResizeObserver(refit).observe(wrap); else window.addEventListener('resize', fitMushafLines);
+      window.addEventListener('orientationchange', () => setTimeout(fitMushafLines, 250));
+      if (document.fonts) {
+        if (document.fonts.ready) document.fonts.ready.then(fitMushafLines);
+        if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitMushafLines);
+      }
+    })();
+
     function renderPage(doc, flashIdx = -1) {
       const linesEl = document.getElementById('mushaf-lines'); if (!doc || !Array.isArray(doc.lines)) return;
       flatWords = []; const isCentered = currentPage === 1 || currentPage === 2; linesEl.innerHTML = '';
@@ -1305,6 +1434,7 @@
       document.getElementById('progress-label').textContent = `${revealed.size} / ${flatWords.length} kata`;
       document.getElementById('active-loc').textContent = flatWords[cursorIdx] ? (flatWords[cursorIdx].location || `#${cursorIdx + 1}`) : 'Selesai';
       prepareActivePageIndex();
+      fitMushafLines();
     }
 
     function revealCurrent() {
