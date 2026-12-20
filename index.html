@@ -392,7 +392,7 @@
           <!-- Di bawah mushaf (scroll): catatan & info sesi -->
           <div class="px-3 pt-3 space-y-2.5">
             <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
-              <p class="text-[9px] text-slate-400 text-center">Setoran tersimpan otomatis ke Cloud saat Mic mati.</p>
+              
             <div id="mutqin-eligibility-banner" class="hidden rounded-xl px-2.5 py-2 text-[10px] font-semibold"></div>
 
             <div id="pillar-notes-panel" class="hidden pt-2 border-t border-slate-100 space-y-2">
@@ -417,9 +417,9 @@
 
           <!-- BAR KONTROL BAWAH (tetap) -->
           <div id="mj-bottombar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2.5 pt-1.5 space-y-1" style="padding-bottom:calc(0.4rem + env(safe-area-inset-bottom,0px))">
-            <div class="flex items-center justify-between text-[10px] gap-1.5">
+            <div class="flex flex-wrap items-center justify-between text-[10px] gap-x-2 gap-y-0.5 whitespace-nowrap">
               <span class="font-bold text-slate-500 shrink-0">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
-              <div class="flex items-center gap-1.5 font-mono font-bold text-slate-600 min-w-0">
+              <div class="flex items-center gap-1.5 font-mono font-bold text-slate-600">
                 <span id="m-repeat">Putaran: 1x</span>
                 <span id="m-mistake" class="hidden text-rose-600">Salah: 0</span>
                 <span id="m-peek" class="text-amber-600">Intip: 0</span>
@@ -807,6 +807,7 @@
       const pct = ev.totalJuzPages ? Math.round((ev.coveredCount / ev.totalJuzPages) * 100) : 0;
       document.getElementById('juz-cycle-title').textContent = `Cicilan Juz ${juz} (${sessionPillar})`;
       document.getElementById('juz-cycle-rounds').textContent = `${ev.roundCount}/7 Putaran`;
+      document.getElementById('juz-cycle-rounds').classList.toggle('hidden', sessionPillar === 'Mutqin');
       document.getElementById('juz-cycle-bar').style.width = `${pct}%`;
       document.getElementById('juz-cycle-pages').textContent = `${ev.coveredCount} / ${ev.totalJuzPages} hal (${pct}%)`;
       document.getElementById('juz-cycle-status').textContent = ev.isMutqin ? '✅ Mutqin Terpenuhi' : (ev.startedDay ? `Mulai ${ev.startedDay} • Toleransi +1 hari` : 'Toleransi lintas hari: 1 hari');
@@ -1313,6 +1314,7 @@
     function updateMutqinEligibilityBanner() {
       const banner = document.getElementById('mutqin-eligibility-banner'); if (!banner) return;
       const juz = getJuzFromPage(currentPage), ev = evaluateJuzMutqinStatus(juz, userLogs.filter(l => Number(l.juz) === juz));
+      if (sessionPillar === 'Mutqin') { if (!ev.isMutqin) { banner.classList.add('hidden'); return; } banner.className = 'rounded-xl px-2.5 py-2 text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800'; banner.textContent = `✅ Juz ${juz} sudah Mutqin.`; banner.classList.remove('hidden'); return; }
       banner.className = ev.isMutqin ? 'rounded-xl px-2.5 py-2 text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800' : 'rounded-xl px-2.5 py-2 text-[10px] font-semibold bg-amber-50 border border-amber-200 text-amber-800';
       banner.textContent = ev.isMutqin ? `✅ Juz ${juz} ${ev.statusLabel}.` : `ℹ️ Juz ${juz}: ${ev.statusLabel}. Syarat sah: genap 7× putaran (boleh lintas waktu/hari) & putaran terakhir Hijau (≤2 salah).`;
       banner.classList.remove('hidden');
