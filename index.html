@@ -77,7 +77,9 @@
 
 
     /* ===== Layout muraja'ah lapang ===== */
-    #main-dashboard { padding-bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)); }
+    /* Padding bawah mengikuti tinggi asli #mj-bottombar (diukur JS -> --mj-bottom-h),
+       supaya Kartu Evaluasi AI & catatan di bawah mushaf tidak tertutup bar kontrol */
+    #main-dashboard { padding-bottom: max(calc(6rem + env(safe-area-inset-bottom, 0px)), calc(var(--mj-bottom-h, 10.5rem) + 1.5rem)); }
     .mj-frame { border-radius: 0.6rem; border-width: 2px; box-shadow: inset 0 0 0 1px var(--brand), inset 0 0 0 3px var(--paper-ring), inset 0 0 0 3.5px var(--gold); }
     .mj-frame .mushaf-line { line-height: 1.7; padding: 0.04rem 0; column-gap: calc(var(--mushaf-fs, 18px) * 0.1); }
     .mj-frame .word-chip { padding: 0 1px; }
@@ -405,6 +407,9 @@
               <button type="button" onclick="savePillarNotesToLastLog()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2 rounded-xl text-[11px] shadow-sm">
                 💾 Simpan Catatan Evaluasi
               </button>
+              <button type="button" onclick="openSimilarFinder('panel')" class="w-full bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 font-bold py-1.5 px-2.5 rounded-xl text-[10px]">
+                🔍 Cari Ayat Mirip dari Hafalan (Mutqin • Ulang 7 Hari • Ziyadah)
+              </button>
               <div class="pt-1 flex items-center justify-between gap-2">
                 <button type="button" id="btn-ai-eval" onclick="requestPostSessionAiEvaluation()" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold py-1.5 px-2.5 rounded-xl text-[10px]">
                   ✨ Kartu Evaluasi AI (Pasca-Sesi)
@@ -441,12 +446,15 @@
                   <span>ayat</span>
                 </label>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
+              <div class="grid grid-cols-3 gap-1.5">
                 <button type="button" onclick="rewindOnMandeg('ayat')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-1.5 px-2 rounded-xl text-[10px]">
                   ↩ Mundur Ayat
                 </button>
                 <button type="button" onclick="rewindOnMandeg('page')" class="bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 font-bold py-1.5 px-2 rounded-xl text-[10px]">
                   ⏮ Awal Halaman
+                </button>
+                <button type="button" onclick="openSimilarFinder('bar')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 px-2 rounded-xl text-[10px]">
+                  🔍 Mirip
                 </button>
               </div>
             </div>
@@ -1925,6 +1933,7 @@
       </div>
       <div id="mm-similar-box" class="hidden bg-orange-50/70 border border-orange-200 rounded-2xl p-2.5 space-y-1.5">
         <p class="text-[10px] font-bold text-orange-900">Mirip dengan hafalan sebelumnya:</p>
+        <button type="button" onclick="openSimilarFinder('mistake')" class="w-full bg-white border border-orange-300 text-orange-800 font-bold py-1.5 rounded-xl text-[10px]">🔍 Cari Otomatis dari Hafalan Saya</button>
         <div class="flex gap-1.5">
           <select id="mm-sim-surah" class="flex-1 bg-white border border-orange-200 rounded-xl px-2 py-1 text-[10px] font-semibold"></select>
           <input id="mm-sim-ayah" type="number" min="1" placeholder="Ayat" class="w-16 bg-white border border-orange-200 rounded-xl px-2 py-1 text-[10px] text-center font-bold">
@@ -1934,5 +1943,306 @@
       <button type="button" onclick="dismissMutqinMistakeAsFalseAlarm()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-xl text-[11px]">Abaikan / Bukan Salah (Lanjut Mic)</button>
     </div>
   </div>
+  <!-- MODAL PENCARI AYAT MIRIP (dari hafalan: Mutqin + Ulang 7 Hari + Ziyadah) -->
+  <div id="similar-finder-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 flex items-end justify-center">
+    <div class="bg-white w-full max-w-[430px] max-h-[88vh] rounded-t-3xl shadow-2xl flex flex-col" style="padding-bottom:env(safe-area-inset-bottom,0px)">
+      <div class="flex items-center justify-between px-4 pt-3.5 pb-2 border-b border-slate-100">
+        <div>
+          <h4 class="text-xs font-extrabold text-slate-800">🔍 Cari Ayat Mirip dari Hafalanmu</h4>
+          <p id="sim-ref-label" class="text-[10px] text-teal-700 font-bold mt-0.5">-</p>
+        </div>
+        <button type="button" onclick="closeSimilarFinder()" class="w-7 h-7 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs">✕</button>
+      </div>
+      <div class="px-4 pt-2.5 space-y-2 border-b border-slate-100 pb-2.5">
+        <div class="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+          <button type="button" id="sim-mode-safe" onclick="simSetRefMode('safe')" class="py-1.5 rounded-xl border">Ayat terakhir terbaca (aman)</button>
+          <button type="button" id="sim-mode-cursor" onclick="simSetRefMode('cursor')" class="py-1.5 rounded-xl border">Ayat target sekarang</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <select id="sim-man-surah" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[10px] font-semibold"></select>
+          <input id="sim-man-ayah" type="number" min="1" placeholder="Ayat" class="w-16 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[10px] text-center font-bold">
+          <button type="button" onclick="simSearchManual()" class="px-3 py-1.5 rounded-xl bg-teal-600 text-white font-bold text-[10px]">Cari</button>
+        </div>
+        <div class="flex items-center gap-1.5 text-[10px] font-bold">
+          <span class="text-slate-500">Cari di:</span>
+          <button type="button" id="sim-scope-Mutqin" onclick="simToggleScope('Mutqin')" class="px-2 py-1 rounded-lg border">👑 Mutqin</button>
+          <button type="button" id="sim-scope-Ulang 7 Hari" onclick="simToggleScope('Ulang 7 Hari')" class="px-2 py-1 rounded-lg border">🔁 Ulang 7 Hari</button>
+          <button type="button" id="sim-scope-Ziyadah" onclick="simToggleScope('Ziyadah')" class="px-2 py-1 rounded-lg border">⚡ Ziyadah</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 py-2.5 space-y-2">
+        <p id="sim-status" class="text-[10px] text-slate-500 font-semibold"></p>
+        <div id="sim-ref-box" class="hidden rounded-xl border border-teal-200 bg-teal-50/60 p-2 space-y-1"></div>
+        <div id="sim-results" class="space-y-2"></div>
+        <button type="button" id="sim-more" onclick="simShowMore()" class="hidden w-full bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl text-[10px]">Tampilkan lebih banyak</button>
+        <div class="pt-1 space-y-1.5">
+          <button type="button" id="sim-ai-btn" onclick="simAskAI()" class="hidden w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold py-1.5 rounded-xl text-[10px]">🤖 Minta AI Jelaskan Bedanya (3 teratas)</button>
+          <div id="sim-ai-card" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 text-[10px] text-slate-700 whitespace-pre-line"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  /* =====================================================================
+     1) Padding bawah halaman mengikuti tinggi asli bar kontrol bawah
+        (menu "Kartu Evaluasi AI" dkk. tidak lagi tertutup di Mutqin / Ulang 7 Hari)
+     ===================================================================== */
+  (function syncBottomBarHeight() {
+    const bar = document.getElementById('mj-bottombar'); if (!bar) return;
+    const root = document.documentElement;
+    const sync = () => root.style.setProperty('--mj-bottom-h', (bar.offsetHeight || 0) + 'px');
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(bar);
+    window.addEventListener('resize', sync); window.addEventListener('orientationchange', () => setTimeout(sync, 250));
+    sync();
+  })();
+
+  /* =====================================================================
+     2) Pencari Ayat Mirip (mutasyabihat) dari hafalan pengguna
+        Cukup rumus lokal (tanpa API). AI hanya opsional untuk penjelasan.
+     ===================================================================== */
+  const SIM = {
+    index: new Map(),          // "s:a" -> { s, a, key, page, parts:{page:{words,toks}}, _words, _toks, _bg, _set }
+    loadedPages: new Set(), loading: new Map(),
+    flags: new Map(),          // halaman -> Set(pilar)
+    scope: { 'Mutqin': true, 'Ulang 7 Hari': true, 'Ziyadah': true },
+    refMode: 'safe', ctx: 'panel', ref: null, groups: [], shown: 10, runId: 0
+  };
+  const SIM_MIN_SCORE = 0.42, SIM_MIN_RUN = 4;   // ambang: skor >= 0.42 ATAU >= 4 kata berurutan sama
+  const simEsc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const simSurahName = (no) => (SURAHS.find(x => x[0] === Number(no)) || [0, '?'])[1];
+
+  function simBuildPageFlags() {
+    const m = new Map(), add = (p, pl) => { if (p < 1 || p > 604) return; if (!m.has(p)) m.set(p, new Set()); m.get(p).add(pl); };
+    (userLogs || []).forEach(l => {
+      const pl = l.pillar === 'Hafizh Mutqin' ? 'Mutqin' : l.pillar;
+      if (!['Mutqin', 'Ulang 7 Hari', 'Ziyadah'].includes(pl)) return;
+      if (pl === 'Mutqin' && l.juz) { const r = getJuzRange(l.juz); for (let p = r.start; p <= r.end; p++) add(p, pl); return; } // sama dgn milestone: juz mutqin = 1 juz penuh
+      const ps = Number(l.page_start || l.page || 0), pe = Number(l.page_end || ps); if (!ps) return;
+      for (let p = Math.min(ps, pe); p <= Math.max(ps, pe); p++) add(p, pl);
+    });
+    return m;
+  }
+
+  function simIndexPage(p, doc) {
+    if (SIM.loadedPages.has(p) || !doc || !Array.isArray(doc.lines)) return;
+    SIM.loadedPages.add(p);
+    doc.lines.forEach(row => (Array.isArray(row.words) ? row.words : []).forEach(w => {
+      const parts = String(w.location || '').split(':'); if (parts.length < 2) return;
+      const s = parseInt(parts[0], 10), a = parseInt(parts[1], 10); if (!s || !a) return;
+      const key = s + ':' + a; let e = SIM.index.get(key);
+      if (!e) { e = { s, a, key, page: p, parts: {} }; SIM.index.set(key, e); }
+      if (p < e.page) e.page = p;
+      const n = normalizeArabic(w.word || '').replace(/\s+/g, ''); if (!n) return;   // lewati tanda akhir ayat / simbol
+      (e.parts[p] = e.parts[p] || { words: [], toks: [] }); e.parts[p].words.push(w.word); e.parts[p].toks.push(n);
+      e._words = e._toks = e._bg = e._set = null;
+    }));
+  }
+  function simData(e) {
+    if (!e._toks) {
+      const ps = Object.keys(e.parts).map(Number).sort((x, y) => x - y); e._words = []; e._toks = [];
+      ps.forEach(p => { e._words.push(...e.parts[p].words); e._toks.push(...e.parts[p].toks); });
+      e._set = new Set(e._toks); e._bg = new Set(); for (let i = 0; i < e._toks.length - 1; i++) e._bg.add(e._toks[i] + ' ' + e._toks[i + 1]);
+    }
+    return e;
+  }
+
+  function simFetchPage(p) {
+    p = Math.max(1, Math.min(604, p));
+    if (SIM.loadedPages.has(p)) return Promise.resolve();
+    if (pageCache[p]) { simIndexPage(p, pageCache[p]); return Promise.resolve(); }
+    if (SIM.loading.has(p)) return SIM.loading.get(p);
+    const pr = fetch(`${DATA_DIR}page-${pad3(p)}.json`).then(r => r.ok ? r.json() : null).then(j => { if (j) { pageCache[p] = pageCache[p] || j; simIndexPage(p, j); } }).catch(() => {}).finally(() => SIM.loading.delete(p));
+    SIM.loading.set(p, pr); return pr;
+  }
+  async function simLoadPages(pages, onProgress) {
+    const todo = pages.filter(p => !SIM.loadedPages.has(p)); let done = 0; const total = todo.length;
+    for (let i = 0; i < todo.length; i += 6) { await Promise.all(todo.slice(i, i + 6).map(p => simFetchPage(p).then(() => { done++; onProgress && onProgress(done, total); }))); }
+  }
+  async function simFindAyah(s, a) {
+    const key = s + ':' + a; if (SIM.index.has(key)) return SIM.index.get(key);
+    const si = SURAHS.findIndex(x => x[0] === s); if (si < 0) return null;
+    const from = SURAHS[si][2], to = si + 1 < SURAHS.length ? SURAHS[si + 1][2] : 604;
+    for (let p = from; p <= Math.min(604, to); p++) { await simFetchPage(p); if (SIM.index.has(key)) return SIM.index.get(key); }
+    return null;
+  }
+
+  /* --- Rumus kemiripan: kata berurutan terpanjang + Dice bigram + bonus awalan/akhiran ayat --- */
+  function simScore(qt, ct) {
+    const n = qt.length, m = ct.length; if (!n || !m) return null;
+    if (n === 1 || m === 1) return qt.join(' ') === ct.join(' ') ? { score: 1, L: Math.max(n, m), P: n, S: n } : null; // mis. الم / حم
+    let L = 0, prev = new Array(m + 1).fill(0), cur = new Array(m + 1).fill(0);
+    for (let i = 1; i <= n; i++) { for (let j = 1; j <= m; j++) { if (qt[i - 1] === ct[j - 1]) { cur[j] = prev[j - 1] + 1; if (cur[j] > L) L = cur[j]; } else cur[j] = 0; } const t = prev; prev = cur; cur = t; }
+    let P = 0; while (P < n && P < m && qt[P] === ct[P]) P++;
+    let S = 0; while (S < n && S < m && qt[n - 1 - S] === ct[m - 1 - S]) S++;
+    return { L, P, S };
+  }
+  function simCompare(qe, ce) {
+    simData(qe); simData(ce);
+    let shared = 0; qe._set.forEach(t => { if (ce._set.has(t)) shared++; }); if (shared < 1) return null;
+    const r = simScore(qe._toks, ce._toks); if (!r) return null; if (r.score === 1) return r;
+    if (shared < 2) return null;
+    let inter = 0; qe._bg.forEach(b => { if (ce._bg.has(b)) inter++; });
+    const dice = (qe._bg.size + ce._bg.size) ? (2 * inter) / (qe._bg.size + ce._bg.size) : 0;
+    const cover = (2 * r.L) / (qe._toks.length + ce._toks.length);
+    r.score = Math.min(1, Math.max(dice, cover) + 0.04 * Math.min(r.P, 4) + 0.04 * Math.min(r.S, 4));
+    return (r.score >= SIM_MIN_SCORE || r.L >= SIM_MIN_RUN) ? r : null;
+  }
+  function simSearch(refEntry) {
+    const hits = [];
+    SIM.index.forEach(e => {
+      if (e.key === refEntry.key) return;
+      const pls = SIM.flags.get(e.page); if (!pls) return;
+      const act = [...pls].filter(x => SIM.scope[x]); if (!act.length) return;
+      const r = simCompare(refEntry, e); if (r) hits.push({ e, pillars: act, ...r });
+    });
+    const gmap = new Map();
+    hits.forEach(h => { const k = simData(h.e)._toks.join(' '); if (!gmap.has(k)) gmap.set(k, []); gmap.get(k).push(h); });   // ayat identik dikelompokkan
+    const groups = [...gmap.values()].map(arr => { arr.sort((x, y) => x.e.page - y.e.page || x.e.a - y.e.a); return { main: arr[0], others: arr.slice(1), score: arr[0].score }; });
+    groups.sort((x, y) => y.score - x.score || x.main.e.page - y.main.e.page);
+    return groups;
+  }
+
+  /* --- Tampilan teks: kata sama (hijau) vs kata beda (merah) --- */
+  function simHtml(e, other) {
+    simData(e); simData(other);
+    return e._words.map((w, i) => {
+      const t = e._toks;
+      const shared = (i > 0 && other._bg.has(t[i - 1] + ' ' + t[i])) || (i < t.length - 1 && other._bg.has(t[i] + ' ' + t[i + 1]));
+      return shared ? `<span style="background:rgba(44,134,120,.18);border-radius:4px;padding:0 2px">${simEsc(w)}</span>` : `<span style="color:#c94646;font-weight:700">${simEsc(w)}</span>`;
+    }).join(' ');
+  }
+  const simPlain = (e) => simEsc(simData(e)._words.join(' '));
+  const simLabel = (e) => `QS. ${simSurahName(e.s)} ${e.s}:${e.a}`;
+  const PILLAR_BADGE = { 'Mutqin': ['👑 Mutqin', 'bg-amber-50 text-amber-800 border-amber-200'], 'Ulang 7 Hari': ['🔁 Ulang 7 Hari', 'bg-indigo-50 text-indigo-800 border-indigo-200'], 'Ziyadah': ['⚡ Ziyadah', 'bg-teal-50 text-teal-800 border-teal-200'] };
+
+  /* --- Alur UI --- */
+  function simGetRefLocation(mode) {
+    const loc = (i) => { const q = String(flatWords[i]?.location || '').split(':'); return q.length >= 2 && +q[0] ? { s: +q[0], a: +q[1] } : null; };
+    if (!flatWords.length) return null;
+    const cur = Math.min(cursorIdx, flatWords.length - 1);
+    if (mode === 'cursor' || !reverseKaraoke) return loc(cur);
+    for (let i = Math.min(cursorIdx, flatWords.length) - 1; i >= 0; i--) { if (!isNonWordToken(flatWords[i].word)) { const l = loc(i); if (l) return l; } }
+    return loc(cur);   // awal halaman: belum ada ayat yang terbaca
+  }
+  function simPaintControls() {
+    const on = 'py-1.5 rounded-xl border bg-teal-600 text-white border-teal-600', off = 'py-1.5 rounded-xl border bg-slate-50 text-slate-600 border-slate-200';
+    document.getElementById('sim-mode-safe').className = SIM.refMode === 'safe' ? on : off;
+    document.getElementById('sim-mode-cursor').className = SIM.refMode === 'cursor' ? on : off;
+    Object.keys(SIM.scope).forEach(k => { const b = document.getElementById('sim-scope-' + k); if (b) b.className = 'px-2 py-1 rounded-lg border ' + (SIM.scope[k] ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-slate-50 text-slate-400 border-slate-200'); });
+  }
+  function simSetStatus(t) { document.getElementById('sim-status').textContent = t || ''; }
+
+  async function openSimilarFinder(ctx) {
+    SIM.ctx = ctx || 'panel';
+    if (SIM.ctx !== 'mistake' && micOn && !micPausedForModal) { micPausedForModal = true; try { recognition?.stop(); } catch (_) {} }
+    const sel = document.getElementById('sim-man-surah');
+    if (!sel.options.length) sel.innerHTML = SURAHS.map(([no, name]) => `<option value="${no}">${no}. ${name}</option>`).join('');
+    SIM.refMode = (SIM.ctx === 'mistake' || !reverseKaraoke) ? 'cursor' : 'safe';
+    document.getElementById('similar-finder-modal').classList.remove('hidden');
+    document.getElementById('sim-ai-card').classList.add('hidden');
+    simPaintControls(); await simRun(null);
+  }
+  function closeSimilarFinder() {
+    document.getElementById('similar-finder-modal').classList.add('hidden'); SIM.runId++;
+    const mm = document.getElementById('mutqin-mistake-modal');
+    if (micPausedForModal && (!mm || mm.classList.contains('hidden'))) { micPausedForModal = false; try { recognition?.start(); } catch (_) {} }
+  }
+  function simSetRefMode(m) { SIM.refMode = m; simPaintControls(); simRun(null); }
+  function simToggleScope(k) { SIM.scope[k] = !SIM.scope[k]; if (!Object.values(SIM.scope).some(Boolean)) SIM.scope[k] = true; simPaintControls(); if (SIM.ref) simRender(); }
+  function simSearchManual() {
+    const s = parseInt(document.getElementById('sim-man-surah').value, 10), a = parseInt(document.getElementById('sim-man-ayah').value, 10);
+    if (!s || !a) return showToast('Isi surah dan nomor ayat dulu', true); simRun({ s, a });
+  }
+
+  async function simRun(manualLoc) {
+    const run = ++SIM.runId; SIM.flags = simBuildPageFlags();
+    const res = document.getElementById('sim-results'); res.innerHTML = ''; document.getElementById('sim-more').classList.add('hidden');
+    document.getElementById('sim-ai-btn').classList.add('hidden'); document.getElementById('sim-ref-box').classList.add('hidden');
+    if (!SIM.flags.size) { SIM.ref = null; simSetStatus(''); res.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-6">Belum ada riwayat setoran (Ziyadah / Ulang 7 Hari / Mutqin) untuk dicari. Simpan setoran dulu, lalu coba lagi.</p>'; return; }
+    const loc = manualLoc || simGetRefLocation(SIM.refMode);
+    if (!loc) { simSetStatus('Buka halaman mushaf dulu.'); return; }
+    document.getElementById('sim-ref-label').textContent = `Ayat acuan: QS. ${simSurahName(loc.s)} ${loc.s}:${loc.a}`;
+    const pages = [...SIM.flags.keys()].sort((x, y) => x - y);
+    simSetStatus(`Memuat hafalanmu… 0/${pages.length} hlm`);
+    await simLoadPages(pages, (d, t) => { if (run === SIM.runId) simSetStatus(`Memuat hafalanmu… ${d}/${t} hlm`); });
+    if (run !== SIM.runId) return;
+    const refEntry = await simFindAyah(loc.s, loc.a); if (run !== SIM.runId) return;
+    if (!refEntry || !simData(refEntry)._toks.length) { SIM.ref = null; simSetStatus('Ayat acuan tidak ditemukan di data.'); return; }
+    SIM.ref = refEntry; SIM.groups = simSearch(refEntry); SIM.shown = 10; simRender();
+  }
+
+  function simRender() {
+    const ref = SIM.ref; if (!ref) return;
+    const groups = SIM.groups.filter(g => [g.main, ...g.others].some(h => h.pillars.some(p => SIM.scope[p])));
+    const hideRef = SIM.refMode === 'cursor' && reverseKaraoke && SIM.ctx !== 'mistake';
+    const rb = document.getElementById('sim-ref-box'); rb.classList.remove('hidden');
+    rb.innerHTML = `<div class="flex items-center justify-between text-[10px] font-bold text-teal-900"><span>${simLabel(ref)} • Hal ${ref.page}</span>${hideRef ? '<button type="button" onclick="this.parentNode.nextElementSibling.classList.toggle(\'hidden\')" class="underline">tampil/sembunyi teks</button>' : ''}</div><div class="${hideRef ? 'hidden ' : ''}font-arabic text-[17px] leading-9 text-slate-800" dir="rtl">${simPlain(ref)}</div>`;
+    const cnt = groups.length;
+    simSetStatus(cnt ? `${cnt} ayat/kelompok ayat mirip ditemukan dari hafalanmu. Hijau = kata sama, merah = kata beda.` : '');
+    const box = document.getElementById('sim-results');
+    if (!cnt) { box.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-6">Tidak ada ayat mirip di hafalanmu untuk ayat ini (pada cakupan yang dipilih). 👍</p>'; document.getElementById('sim-more').classList.add('hidden'); document.getElementById('sim-ai-btn').classList.add('hidden'); return; }
+    box.innerHTML = groups.slice(0, SIM.shown).map(g => {
+      const e = g.main.e, pct = Math.round(g.score * 100);
+      const badges = [...new Set([g.main, ...g.others].flatMap(h => h.pillars))].map(p => `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${PILLAR_BADGE[p][1]}">${PILLAR_BADGE[p][0]}</span>`).join(' ');
+      const idt = g.others.length ? `<p class="text-[9px] text-slate-500">Teks identik juga di: ${g.others.slice(0, 4).map(h => `${h.e.s}:${h.e.a}`).join(', ')}${g.others.length > 4 ? ` +${g.others.length - 4} lainnya` : ''}</p>` : '';
+      const nid = 'sim-next-' + e.key.replace(':', '-');
+      return `<div class="rounded-2xl border border-slate-200 bg-white p-2.5 space-y-1.5">
+        <div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-extrabold text-slate-800">${simLabel(e)}</p><p class="text-[9px] text-slate-400 font-mono">Juz ${getJuzFromPage(e.page)} • Hal ${e.page}</p></div><span class="text-[10px] font-extrabold ${pct >= 80 ? 'text-rose-600' : 'text-orange-600'}">${pct}% mirip</span></div>
+        <div class="flex flex-wrap gap-1">${badges}</div>
+        <div class="font-arabic text-[17px] leading-9" dir="rtl">${simHtml(e, ref)}</div>${idt}
+        <div id="${nid}" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-2 font-arabic text-[16px] leading-8" dir="rtl"></div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="simShowNext('${e.key}')" class="bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl text-[10px]">⏭ Lihat lanjutannya</button>
+          <button type="button" onclick="simPick('${e.key}')" class="bg-orange-600 text-white font-bold py-1.5 rounded-xl text-[10px]">${SIM.ctx === 'mistake' ? 'Pilih sbg Ayat Mirip' : '📝 Catat Ayat Mirip'}</button>
+        </div></div>`;
+    }).join('');
+    document.getElementById('sim-more').classList.toggle('hidden', cnt <= SIM.shown);
+    document.getElementById('sim-ai-btn').classList.remove('hidden');
+  }
+  function simShowMore() { SIM.shown += 10; simRender(); }
+
+  async function simShowNext(key) {
+    const e = SIM.index.get(key); if (!e) return; const box = document.getElementById('sim-next-' + key.replace(':', '-')); if (!box) return;
+    box.classList.remove('hidden'); box.innerHTML = '<span class="text-[10px] font-sans text-slate-400" dir="ltr">Memuat…</span>';
+    await simFetchPage(e.page); await simFetchPage(e.page + 1);
+    const n = SIM.index.get(e.s + ':' + (e.a + 1));
+    box.innerHTML = n ? `<div class="text-[9px] font-sans font-bold text-slate-500 mb-0.5" dir="ltr">Lanjutan: ${simLabel(n)}</div>${simPlain(n)}` : '<span class="text-[10px] font-sans text-slate-500" dir="ltr">Akhir surah.</span>';
+  }
+
+  function simPick(key) {
+    const e = SIM.index.get(key); if (!e) return;
+    if (SIM.ctx === 'mistake') {
+      const ss = document.getElementById('mm-sim-surah'), aa = document.getElementById('mm-sim-ayah');
+      if (ss) ss.value = `QS. ${simSurahName(e.s)}`; if (aa) aa.value = e.a;
+      document.getElementById('mm-similar-box').classList.remove('hidden');
+      closeSimilarFinder(); showToast(`Terpilih: ${simLabel(e)} — tekan "Simpan Ayat Mirip"`); return;
+    }
+    const ref = SIM.ref; if (!ref) return;
+    sessionMistakeItems.push({ surah: `QS. ${simSurahName(ref.s)}`, ayah: ref.a, type: 'Ayat Mirip', similar_surah: `QS. ${simSurahName(e.s)}`, similar_ayah: e.a });
+    renderSessionMistakeList(); showToast(`Dicatat: ${ref.s}:${ref.a} mirip ${e.s}:${e.a}`);
+  }
+
+  /* --- Opsional: penjelasan AI lewat proxy yang sudah ada (/api/tahfizh-ai) --- */
+  async function simAskAI() {
+    const ref = SIM.ref, card = document.getElementById('sim-ai-card'); if (!ref || !SIM.groups.length) return;
+    const top = SIM.groups.slice(0, 3).map(g => { const n = SIM.index.get(g.main.e.s + ':' + (g.main.e.a + 1)); return { lokasi: `${g.main.e.s}:${g.main.e.a}`, teks: simData(g.main.e)._words.join(' '), lanjutan: n ? simData(n)._words.join(' ') : '' }; });
+    const refNext = SIM.index.get(ref.s + ':' + (ref.a + 1));
+    const payload = {
+      mode: 'similar_verse_compare',
+      reference: { lokasi: `${ref.s}:${ref.a}`, teks: simData(ref)._words.join(' '), lanjutan: refNext ? simData(refNext)._words.join(' ') : '' },
+      candidates: top,
+      prompt: 'Kamu pembimbing tahfizh. Bandingkan ayat acuan dengan tiap kandidat mirip: sebutkan kata/kalimat yang berbeda, lalu beri 1 tips mengingat (kata kunci pembeda atau lanjutan ayat). Jawab ringkas dalam Bahasa Indonesia, maksimal 6 baris per kandidat, tanpa vonis.'
+    };
+    card.classList.remove('hidden'); card.textContent = 'AI sedang membandingkan…';
+    try {
+      const res = await fetch(getAiConfig().proxyEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error('http ' + res.status);
+      const data = await res.json(); const txt = data?.note || data?.summary || data?.text || '';
+      card.textContent = txt || 'AI belum mengembalikan penjelasan. Hasil pencarian di atas tetap valid (dihitung lokal).';
+    } catch (_) { card.textContent = 'AI belum bisa dihubungi untuk fitur ini. Hasil pencarian di atas tetap valid (dihitung lokal, tanpa API).'; }
+  }
+  </script>
+
 </body>
 </html>
