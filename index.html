@@ -293,11 +293,27 @@
 
     async function verifyPhoneWhitelistBeforeLogin(rawPhone) {
       const phoneNorm = normalizePhoneID(rawPhone);
-      if (!phoneNorm || phoneNorm.length < 10) return { ok: false, reason: 'Nomor HP tidak valid.' };
-      const { data: rows, error } = await sb.from('allowed_phones').select('phone_normalized, full_name, role, is_active').eq('phone_normalized', phoneNorm).eq('is_active', true).limit(1);
-      if (error) return { ok: false, reason: `Gagal cek whitelist: ${error.message}` };
-      if (!rows?.length) return { ok: false, reason: `Nomor ${phoneNorm} tidak terdaftar/aktif.` };
-      return { ok: true, phone: phoneNorm, entry: rows[0] };
+      if (!phoneNorm || phoneNorm.length < 10) return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
+
+      const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
+      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
+        return { ok: true, phone: phoneNorm, entry: rpcData[0] };
+      }
+
+      const { data: rows, error: qErr } = await sb
+        .from('allowed_phones')
+        .select('phone_normalized, full_name, role, is_active')
+        .eq('phone_normalized', phoneNorm)
+        .eq('is_active', true)
+        .limit(1);
+
+      if (!qErr && Array.isArray(rows) && rows.length > 0) {
+        return { ok: true, phone: phoneNorm, entry: rows[0] };
+      }
+
+      const errMsg = rpcErr?.message || qErr?.message;
+      if (errMsg) return { ok: false, reason: `Gagal cek whitelist: ${errMsg}` };
+      return { ok: false, reason: `Nomor ${phoneNorm} tidak ditemukan / nonaktif di allowed_phones.` };
     }
 
     async function handlePhoneLogin() {
@@ -420,6 +436,9 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      let savedTheme = 'light';
+      try { savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || 'light'; } catch (_) {}
+      applyThemeMode(savedTheme);
       document.getElementById('surah-select').innerHTML = SURAHS.map(([no, name, page]) => `<option value="${page}">${no}. ${name} (Hal. ${page})</option>`).join('');
       showHadith(0);
       try {
