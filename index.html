@@ -1877,6 +1877,21 @@
       const mj = document.getElementById('tab-murajaah');
       if (mj && mj.classList.contains('hidden')) openMenu();
     });
+  
+    /* ===== Geser kiri/kanan di mushaf untuk pindah halaman (sama dengan tombol ◀ ▶ lama) =====
+       Arah mushaf (kanan ke kiri): geser jari ke KANAN = halaman berikutnya, ke KIRI = halaman sebelumnya. */
+    (function setupSwipePaging() {
+      const frame = document.querySelector('#tab-murajaah .mushaf-frame'); if (!frame) return;
+      frame.style.touchAction = 'pan-y';
+      let x0 = 0, y0 = 0, t0 = 0, active = false;
+      frame.addEventListener('touchstart', e => { if (e.touches.length !== 1) { active = false; return; } const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); active = true; }, { passive: true });
+      frame.addEventListener('touchend', e => {
+        if (!active) return; active = false;
+        const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+        if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+        loadQPC2Page(currentPage + (dx > 0 ? 1 : -1));
+      }, { passive: true });
+    })();
   </script>
 
   <!-- MODAL KONFIRMASI SALAH MUTQIN -->
