@@ -761,28 +761,72 @@
     }
 
     async function verifyPhoneWhitelistBeforeLogin(rawPhone) {
-      const phoneNorm = normalizePhoneID(rawPhone);
-      if (!phoneNorm || phoneNorm.length < 10) return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
-      const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
-      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) return { ok: true, phone: phoneNorm, entry: rpcData[0] };
-      const { data: rows, error: qErr } = await sb.from('allowed_phones').select('phone_normalized, full_name, role, is_active').eq('phone_normalized', phoneNorm).eq('is_active', true).limit(1);
-      if (!qErr && Array.isArray(rows) && rows.length > 0) return { ok: true, phone: phoneNorm, entry: rows[0] };
-      return { ok: false, reason: 'Nomor HP belum terdaftar atau tidak aktif di whitelist Admin.' };
-    }
+  const phoneNorm = normalizePhoneID(rawPhone);
+  if (!phoneNorm || phoneNorm.length < 10) {
+    return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
+  }
 
-    async function handlePhoneLogin() {
-      const rawPhone = document.getElementById('input-phone')?.value || '';
-      const check = await verifyPhoneWhitelistBeforeLogin(rawPhone);
-      if (!check.ok) return showToast(check.reason, true);
-      const phoneNorm = check.phone, wlName = (check.entry?.full_name || 'Santri').trim(), wlRole = check.entry?.role || 'user';
-      const { data: profRows } = await sb.from('profiles').select('*').eq('phone_normalized', phoneNorm).limit(1);
-      const matchedProfile = Array.isArray(profRows) && profRows.length > 0 ? profRows[0] : null;
-      const activeUser = matchedProfile || { id: `phone:${phoneNorm}`, full_name: wlName, email: '', phone_normalized: phoneNorm, role: wlRole, is_active: true };
-      try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
-      await loadUserProfileFromPhone(activeUser);
-      showToast(`Selamat datang, ${activeUser.full_name}!`);
-    }
+  const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
+  if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
+    return { ok: true, phone: phoneNorm, entry: rpcData[0] };
+  }
 
+  const { data: rows, error: qErr } = await sb
+    .from('allowed_phones')
+    .select('phone_normalized, full_name, role, is_active')
+    .eq('phone_normalized', phoneNorm)
+    .eq('is_active', true)
+    .limit(1);
+
+  if (!qErr && Array.isArray(rows) && rows.length > 0) {
+    return { ok: true, phone: phoneNorm, entry: rows[0] };
+  }
+
+  const errMsg = rpcErr?.message || qErr?.message;
+  if (errMsg) {
+    return { ok: false, reason: `Gagal cek whitelist: ${errMsg}` };
+  }
+  return { ok: false, reason: `Nomor ${phoneNorm} tidak ditemukan / nonaktif di allowed_phones.` };
+}
+
+async function handlePhoneLogin() {
+  const rawPhone = document.getElementById('input-phone')?.value || '';
+  const btn = document.getElementById('btn-phone-submit');
+  if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa nomor...'; }
+
+  try {
+    const check = await verifyPhoneWhitelistBeforeLogin(rawPhone);
+    if (!check.ok) return showToast(check.reason, true);
+
+    const phoneNorm = check.phone;
+    const wlName = (check.entry?.full_name || 'Santri').trim();
+    const wlRole = check.entry?.role || 'user';
+
+    const { data: profRows } = await sb
+      .from('profiles')
+      .select('*')
+      .eq('phone_normalized', phoneNorm)
+      .limit(1);
+
+    const matchedProfile = Array.isArray(profRows) && profRows.length > 0 ? profRows[0] : null;
+    const activeUser = matchedProfile || {
+      id: `phone:${phoneNorm}`,
+      full_name: wlName,
+      email: '',
+      phone_normalized: phoneNorm,
+      role: wlRole,
+      is_active: true
+    };
+
+    try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
+    await loadUserProfileFromPhone(activeUser);
+    showToast(`Selamat datang, ${activeUser.full_name}!`);
+  } catch (e) {
+    showToast('Error login: ' + (e?.message || e), true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Masuk dengan Nomor HP'; }
+  }
+}
     async function loadUserProfileFromPhone(profileObj) {
       currentUser = profileObj;
       document.getElementById('auth-screen').classList.add('hidden');
