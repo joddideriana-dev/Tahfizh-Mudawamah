@@ -306,7 +306,10 @@
           <div class="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm space-y-2">
             <div class="flex items-center justify-between text-[10px]">
               <span class="font-bold text-slate-500">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
-              <span id="stt-status" class="font-bold text-slate-400">Mic OFF</span>
+              <div class="flex items-center gap-1.5">
+                <span id="mic-timer" class="font-mono font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-md">00:00</span>
+                <span id="stt-status" class="font-bold text-slate-400">Mic OFF</span>
+              </div>
             </div>
             <!-- Monitor suara read-only -->
             <div id="voice-monitor" class="w-full min-h-[34px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
@@ -355,6 +358,12 @@
               <button type="button" onclick="savePillarNotesToLastLog()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2 rounded-xl text-[11px] shadow-sm">
                 💾 Simpan Catatan Evaluasi
               </button>
+              <div class="pt-1 flex items-center justify-between gap-2">
+                <button type="button" id="btn-ai-eval" onclick="requestPostSessionAiEvaluation()" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold py-1.5 px-2.5 rounded-xl text-[10px]">
+                  ✨ Kartu Evaluasi AI (Pasca-Sesi)
+                </button>
+              </div>
+              <div id="ai-eval-card" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 space-y-1 text-[10px] text-slate-700"></div>
             </div>
           </div>
 
@@ -1905,6 +1914,8 @@
       if (micOn) {
         micStopRequested = true;
         micOn = false;
+        stopMicTimer(true);
+        releaseScreenWakeLock();
         try { recognition?.stop(); } catch (_) {}
         btn.textContent = '🎙️ Mic';
         st.textContent = 'Menyimpan sesi...';
@@ -1916,6 +1927,9 @@
         return showToast('Gunakan Google Chrome atau Microsoft Edge untuk fitur Mic STT.', true);
       }
       try {
+        unlockAudioContext();
+        requestScreenWakeLock();
+        startMicTimer(true);
         micStopRequested = false;
         if (!hasUnsavedProgress) {
           sessionStartPage = currentPage;
@@ -1968,6 +1982,9 @@
               st.textContent = 'Izin mikrofon ditolak browser';
               showToast('Klik ikon gembok di address bar lalu izinkan Mikrofon.', true);
               micOn = false;
+              stopMicTimer(true);
+              releaseScreenWakeLock();
+              playUnexpectedMicDisconnectBeep();
               btn.textContent = '🎙️ Mic';
               autoSaveSessionIfNeeded('error');
               return;
@@ -1977,6 +1994,9 @@
             }
             st.textContent = `Mic error: ${err}`;
             micOn = false;
+            stopMicTimer(true);
+            releaseScreenWakeLock();
+            playUnexpectedMicDisconnectBeep();
             btn.textContent = '🎙️ Mic';
             autoSaveSessionIfNeeded('error');
           };
@@ -1998,7 +2018,8 @@
               micOn = false;
               btn.textContent = '🎙️ Mic';
               st.textContent = 'Mic berhenti';
-              if (!micStopRequested) autoSaveSessionIfNeeded('disconnect');
+                playUnexpectedMicDisconnectBeep();
+                autoSaveSessionIfNeeded('disconnect');
             }
           };
           recognition = rec;
@@ -2014,6 +2035,8 @@
     }
 
     async function autoSaveSessionIfNeeded(reason = 'auto') {
+      releaseScreenWakeLock();
+      stopMicTimer(true);
       const st = document.getElementById('stt-status');
       if (!currentUser || !hasUnsavedProgress || (sessionTotalRevealed < 3 && sessionPagesCompleted === 0)) {
         if (st && reason !== 'error') st.textContent = 'Mic OFF';
@@ -2108,6 +2131,112 @@
       doc.save(`Rapor_Tahfizh_${currentUser?.full_name || 'santri'}.pdf`);
     }
 
+    // ========== WAKE LOCK, TIMER MIC & BIP NOTIFIKASI ==========
+    let wakeLockSentinel = null;
+    let micTimerInterval = null;
+    let micElapsedSeconds = 0;
+    let audioCtx = null;
+
+    function formatMicDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const mins = String(Math.floor(s / 60)).padStart(2, '0');
+      const rem = String(s % 60).padStart(2, '0');
+      return `${mins}:${rem}`;
+    }
+
+    function updateMicTimerUI() {
+      const el = document.getElementById('mic-timer');
+      if (!el) return;
+      el.textContent = formatMicDuration(micElapsedSeconds);
+      el.classList.toggle('text-rose-700', micOn && micPausedForModal);
+      el.classList.toggle('bg-rose-50', micOn && micPausedForModal);
+      el.classList.toggle('border-rose-200', micOn && micPausedForModal);
+    }
+
+    function startMicTimer(reset = false) {
+      if (reset) micElapsedSeconds = 0;
+      updateMicTimerUI();
+      if (micTimerInterval) clearInterval(micTimerInterval);
+      micTimerInterval = setInterval(() => {
+        if (micOn && !micStopRequested && !micPausedForModal) {
+          micElapsedSeconds++;
+          updateMicTimerUI();
+        }
+      }, 1000);
+    }
+
+    function stopMicTimer(reset = true) {
+      if (micTimerInterval) {
+        clearInterval(micTimerInterval);
+        micTimerInterval = null;
+      }
+      if (reset) micElapsedSeconds = 0;
+      updateMicTimerUI();
+    }
+
+    async function unlockAudioContext() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+      } catch (_) {}
+    }
+
+    function playUnexpectedMicDisconnectBeep() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime;
+        const freqs = [740, 520];
+        freqs.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.16 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.15);
+        });
+      } catch (_) {}
+    }
+
+    async function requestScreenWakeLock() {
+      if (!('wakeLock' in navigator) || typeof navigator.wakeLock?.request !== 'function') return;
+      try {
+        if (wakeLockSentinel) return;
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+        });
+      } catch (_) {
+        wakeLockSentinel = null;
+      }
+    }
+
+    async function releaseScreenWakeLock() {
+      try {
+        if (wakeLockSentinel) {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (_) {
+        wakeLockSentinel = null;
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && micOn && !micStopRequested) {
+        requestScreenWakeLock();
+      }
+    });
+
     const AI_PROXY_ENDPOINT = '';
     let aiKeyIdx = 0;
     let aiFallbackStreak = 0;
@@ -2174,6 +2303,57 @@
           }
         }
       } catch (_) {}
+    }
+
+    async function requestPostSessionAiEvaluation() {
+      const card = document.getElementById('ai-eval-card');
+      if (!card) return;
+      const { surah, ayah } = getCurrentSurahAndAyah();
+      const mistakesSummary = sessionMistakeItems.map(m => `${m.surah}:${m.ayah} (${m.type})`).join(', ') || 'Tidak ada catatan spesifik';
+      const payload = {
+        mode: 'post_session_tajwid_waqaf_note',
+        pillar: sessionPillar,
+        page: currentPage,
+        surah,
+        ayah,
+        mistakesCount: sessionMistakes,
+        peeksCount: sessionPeeks,
+        durationSec: micElapsedSeconds,
+        mistakes: sessionMistakeItems
+      };
+
+      card.classList.remove('hidden');
+      card.innerHTML = `<div class="font-bold text-indigo-900">Menyiapkan kartu indikasi...</div>`;
+
+      const cfg = getAiConfig();
+      if (cfg.fallbackEnabled && cfg.proxyEndpoint) {
+        try {
+          const res = await fetch(cfg.proxyEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const noteText = data?.note || data?.summary || 'Tinjau kembali waqaf dan panjang mad di titik rawan sesi ini.';
+            card.innerHTML = `
+              <div class="font-bold text-indigo-900">✨ Indikasi Pasca-Sesi (Bukan Vonis)</div>
+              <div>${noteText}</div>
+              <div class="text-[9px] text-indigo-700">Titik: ${mistakesSummary}</div>
+            `;
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const localHint = sessionMistakes === 0
+        ? 'Bacaan relatif lancar tanpa mandeg tercatat. Tetap perhatikan mad akhir ayat & waqaf nafas.'
+        : `Terdeteksi ${sessionMistakes}x mandeg/salah (${mistakesSummary}). Cek kembali tanda waqaf (waqaf mamnu'/jaiz) & sambungan ayat bersama mushaf/guru.`;
+      card.innerHTML = `
+        <div class="font-bold text-indigo-900">✨ Kartu Evaluasi Indikasi (Lokal / Fallback)</div>
+        <div>${localHint}</div>
+        <div class="text-[9px] text-indigo-700">Catatan: evaluasi berbasis teks/log (bukan analisis akustik); hubungkan AI_PROXY_ENDPOINT untuk analisis AI penuh.</div>
+      `;
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
