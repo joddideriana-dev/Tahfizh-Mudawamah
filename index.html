@@ -29,17 +29,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --brand: #1e6e63;
-      --brand-deep: #134842;
-      --brand-ink: #0e3834;
-      --gold: #b98a24;
-      --gold-line: rgba(185, 138, 36, 0.16);
-      --paper: #fcf9f1;
-      --paper-ring: #fcf9f1;
-      --mushaf-ink: #14211f;
-      --shell: #f4f7f6;
-      --shadow-tint: 19, 72, 66;
-      --mushaf-fs: 1.18rem;
+      --brand: #1e6e63; --brand-deep: #134842; --brand-ink: #0e3834;
+      --gold: #b98a24; --gold-line: rgba(185, 138, 36, 0.16);
+      --paper: #fcf9f1; --paper-ring: #fcf9f1; --mushaf-ink: #14211f;
+      --shell: #f4f7f6; --shadow-tint: 19, 72, 66; --mushaf-fs: 1.18rem;
     }
     html { -webkit-text-size-adjust: 100%; }
     body { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; transition: background-color 0.2s ease, color 0.2s ease; }
@@ -48,7 +41,7 @@
     ::-webkit-scrollbar-track { background: #eaf0ee; }
     ::-webkit-scrollbar-thumb { background: #bccac6; border-radius: 4px; }
     .dome-shape { border-bottom-left-radius: 2rem; border-bottom-right-radius: 2rem; }
-    .phone-shell { max-width: 430px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; background: var(--shell); box-shadow: 0 0 0 1px rgba(var(--shadow-tint), 0.06), 0 24px 60px -24px rgba(var(--shadow-tint), 0.35); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); transition: background-color 0.2s ease, color 0.2s ease; }
+    .phone-shell { max-width: 430px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; background: var(--shell); box-shadow: 0 0 0 1px rgba(var(--shadow-tint), 0.06), 0 24px 60px -24px rgba(var(--shadow-tint), 0.35); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
     #auth-screen { min-height: 100vh; min-height: 100dvh; }
     #main-dashboard { padding-bottom: max(calc(6rem + env(safe-area-inset-bottom, 0px)), calc(var(--mj-bottom-h, 10.5rem) + 1.5rem)); }
     .mj-frame { border-radius: 0.6rem; border-width: 2px; box-shadow: inset 0 0 0 1px var(--brand), inset 0 0 0 3px var(--paper-ring), inset 0 0 0 3.5px var(--gold); }
@@ -56,21 +49,18 @@
     .mj-frame .word-chip { padding: 0 1px; }
     #menu-page .nav-btn { padding: 0.75rem 0.875rem; }
     #menu-page .nav-btn.text-teal-600 { background: rgba(30,110,99,0.1); border-color: rgba(30,110,99,0.35); }
-    html[data-theme="dark"] #menu-page { background: #0b1715 !important; }
-    html[data-theme="dark"] #mj-topbar, html[data-theme="dark"] #mj-bottombar { border-color: #223832 !important; }
-    .mushaf-frame { position: relative; color: var(--mushaf-ink); background-color: var(--paper); background-image: radial-gradient(120% 70% at 50% 0%, rgba(185, 138, 36, 0.08), transparent 65%); border: 2.5px solid var(--gold); box-shadow: inset 0 0 0 1.5px var(--brand), inset 0 0 0 4.5px var(--paper-ring), inset 0 0 0 5.5px var(--gold), 0 14px 30px -18px rgba(var(--shadow-tint), 0.45); border-radius: 1.1rem; transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-    .surah-cartouche { background: linear-gradient(90deg, rgba(30, 110, 99, 0.10), rgba(185, 138, 36, 0.24), rgba(30, 110, 99, 0.10)); border: 1.5px solid var(--gold); border-radius: 999px; padding: 0.12rem 0.75rem; text-align: center; margin: 0.25rem 0; box-shadow: inset 0 0 0 2px var(--paper-ring), inset 0 0 0 2.75px rgba(185, 138, 36, 0.4); }
+    .mushaf-frame { position: relative; color: var(--mushaf-ink); background-color: var(--paper); background-image: radial-gradient(120% 70% at 50% 0%, rgba(185, 138, 36, 0.08), transparent 65%); border: 2.5px solid var(--gold); box-shadow: inset 0 0 0 1.5px var(--brand), inset 0 0 0 4.5px var(--paper-ring), inset 0 0 0 5.5px var(--gold), 0 14px 30px -18px rgba(var(--shadow-tint), 0.45); border-radius: 1.1rem; }
+    .surah-cartouche { background: linear-gradient(90deg, rgba(30, 110, 99, 0.10), rgba(185, 138, 36, 0.24), rgba(30, 110, 99, 0.10)); border: 1.5px solid var(--gold); border-radius: 999px; padding: 0.12rem 0.75rem; text-align: center; margin: 0.25rem 0; }
     .basmallah-row { text-align: center; font-size: 1rem; font-weight: 700; color: var(--brand); margin: 0.1rem 0 0.2rem; }
     .mushaf-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 0.12rem; line-height: 1.95; padding: 0.08rem 0; border-bottom: 1px dashed var(--gold-line); overflow: visible; }
     .mushaf-line.center-line { justify-content: center; gap: 0.35rem; }
-    .word-chip { display: inline-block; padding: 0 1.5px; border: 1px solid transparent; margin: -1px; border-radius: 5px; cursor: pointer; white-space: nowrap; font-size: var(--mushaf-fs, 1.18rem); transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
-    .word-chip:hover { background: rgba(185, 138, 36, 0.18); }
+    .word-chip { display: inline-block; padding: 0 1.5px; border: 1px solid transparent; margin: -1px; border-radius: 5px; cursor: pointer; white-space: nowrap; font-size: var(--mushaf-fs, 1.18rem); }
     .word-chip.cursor-active { outline: 1.5px solid rgba(30, 110, 99, 0.75); outline-offset: 1px; background: rgba(30, 110, 99, 0.08); }
-    .word-chip.hidden-word { color: transparent !important; background: transparent !important; border-color: transparent !important; outline-color: transparent !important; text-shadow: none !important; }
+    .word-chip.hidden-word { color: transparent !important; background: transparent !important; border-color: transparent !important; outline-color: transparent !important; }
     .word-chip.peeking { color: #8a5f12 !important; background: rgba(185, 138, 36, 0.22) !important; }
     .word-chip.revealed-flash { background: rgba(30, 110, 99, 0.2); }
-    html body #app-profile-header { background-image: radial-gradient(120% 150% at 100% 0%, rgba(185, 138, 36, 0.30), transparent 55%), linear-gradient(135deg, #1e6e63 0%, #134842 100%); box-shadow: 0 12px 26px -16px rgba(var(--shadow-tint), 0.8); }
-    html body #auth-screen { background-image: radial-gradient(90% 55% at 50% 0%, rgba(185, 138, 36, 0.28), transparent 62%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.075' stroke-width='1'%3E%3Crect x='12' y='12' width='32' height='32'/%3E%3Crect x='12' y='12' width='32' height='32' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(180deg, #1e6e63 0%, #0e3834 100%); }
+    html body #app-profile-header { background-image: radial-gradient(120% 150% at 100% 0%, rgba(185, 138, 36, 0.30), transparent 55%), linear-gradient(135deg, #1e6e63 0%, #134842 100%); }
+    html body #auth-screen { background-image: radial-gradient(90% 55% at 50% 0%, rgba(185, 138, 36, 0.28), transparent 62%), linear-gradient(180deg, #1e6e63 0%, #0e3834 100%); }
     html[data-theme="dark"] { --paper: #0f1d1a; --paper-ring: #0f1d1a; --gold: #8f7020; --gold-line: rgba(185, 138, 36, 0.22); --brand: #2fa795; --mushaf-ink: #eef5f3; --shell: #0b1715; --shadow-tint: 0, 0, 0; }
     html[data-theme="dark"] body { background-color: #06100e !important; color: #e4efec !important; }
     html[data-theme="dark"] .phone-shell { background: #0b1715 !important; color: #e4efec !important; }
@@ -84,9 +74,7 @@
   </style>
 </head>
 <body class="bg-slate-200/70 text-slate-800 antialiased select-none">
-
   <div class="phone-shell relative">
-    <!-- TOAST -->
     <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 opacity-0 pointer-events-none max-w-xs w-full px-4">
       <div id="toast-box" class="bg-teal-600 text-white text-xs font-semibold py-2.5 px-4 rounded-2xl shadow-xl text-center">
         <span id="toast-msg">Notifikasi</span>
@@ -105,12 +93,8 @@
           <div>
             <label class="text-[11px] text-slate-600 block mb-1 font-medium">Nomor HP / WhatsApp Terdaftar</label>
             <input id="input-phone" type="tel" inputmode="tel" placeholder="0812... / 628... / +628..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono">
-            <p class="text-[9px] text-slate-400 mt-1">Bisa diawali <b>08</b>, <b>628</b>, atau <b>+628</b> — otomatis diseragamkan.</p>
           </div>
-          <button id="btn-phone-submit" onclick="handlePhoneLogin()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg">
-            Masuk dengan Nomor HP
-          </button>
-          <p class="text-[10px] text-center text-slate-400">Belum terdaftar atau ganti nomor? Hubungi Admin.</p>
+          <button id="btn-phone-submit" onclick="handlePhoneLogin()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg">Masuk dengan Nomor HP</button>
         </div>
       </div>
     </div>
@@ -128,9 +112,9 @@
             <p id="header-user-email" class="text-[10px] text-teal-100/80 font-mono">-</p>
           </div>
           <div class="flex items-center gap-1.5">
-            <button type="button" onclick="toggleThemeMode()" title="Mode Malam / Siang" class="theme-toggle-btn text-[11px] bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl font-bold">🌙</button>
+            <button type="button" onclick="toggleThemeMode()" class="theme-toggle-btn text-[11px] bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl font-bold">🌙</button>
             <button onclick="handleLogout()" class="text-[10px] bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl font-bold">Keluar</button>
-            <button type="button" onclick="openMenu()" aria-label="Kembali ke menu" class="w-7 h-7 text-[12px] bg-white/15 border border-white/20 rounded-xl font-bold">✕</button>
+            <button type="button" onclick="openMenu()" class="w-7 h-7 text-[12px] bg-white/15 border border-white/20 rounded-xl font-bold">✕</button>
           </div>
         </div>
       </header>
@@ -140,20 +124,17 @@
         <section id="tab-murajaah" class="tab-content -mx-3 -mt-3">
           <div id="mj-topbar" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-2.5 pt-1.5 pb-1.5 space-y-1.5" style="padding-top:calc(0.375rem + env(safe-area-inset-top,0px))">
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openMenu()" aria-label="Menu" class="relative w-9 h-9 shrink-0 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center"><span id="menu-dot" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border border-white"></span><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+              <button type="button" onclick="openMenu()" class="relative w-9 h-9 shrink-0 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center"><span id="menu-dot" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border border-white"></span><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
               <select id="surah-select" onchange="loadQPC2PageFromSurahSelect(this)" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-9 font-extrabold text-[12px] text-slate-800"></select>
-              <button type="button" id="btn-rk" onclick="toggleReverseKaraoke()" title="Sembunyikan / Tampilkan ayat" class="px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center">
-                <svg id="icon-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                <svg id="icon-eye-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
-              </button>
-              <button type="button" id="btn-theme-toggle" onclick="toggleThemeMode()" title="Mode Malam / Siang" class="theme-toggle-btn px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">🌙</button>
+              <button type="button" id="btn-rk" onclick="toggleReverseKaraoke()" class="px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">👁</button>
+              <button type="button" onclick="toggleThemeMode()" class="theme-toggle-btn px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">🌙</button>
             </div>
             <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
               <button type="button" onclick="setSessionPillar('Ziyadah')" data-spillar="Ziyadah" class="spillar-btn py-1 rounded-lg bg-teal-600 text-white">Ziyadah</button>
               <button type="button" onclick="setSessionPillar('Ulang 7 Hari')" data-spillar="Ulang 7 Hari" class="spillar-btn py-1 rounded-lg bg-slate-100 text-slate-600">Ulang 7 Hari</button>
               <button type="button" onclick="setSessionPillar('Mutqin')" data-spillar="Mutqin" class="spillar-btn py-1 rounded-lg bg-slate-100 text-slate-600">Mutqin</button>
             </div>
-            <div id="mj-page-panel" class="hidden flex items-center gap-1.5 text-xs pt-0.5">
+            <div id="mj-page-panel" class="flex items-center gap-1.5 text-xs pt-0.5">
               <button type="button" onclick="loadQPC2Page(currentPage - 1)" class="px-2 py-1.5 rounded-xl bg-slate-100 font-bold">◀</button>
               <input id="page-input" type="number" min="1" max="604" value="1" class="w-11 bg-slate-50 border border-slate-200 rounded-xl py-1.5 text-center font-bold text-[11px]">
               <button type="button" onclick="loadQPC2Page(document.getElementById('page-input').value)" class="px-2 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[10px]">Go</button>
@@ -179,34 +160,34 @@
             </div>
           </div>
 
-          <!-- BAR KONTROL BAWAH -->
           <div id="mj-bottombar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2.5 pt-1.5 space-y-1" style="padding-bottom:calc(0.4rem + env(safe-area-inset-bottom,0px))">
-            <div class="flex flex-wrap items-center justify-between text-[10px] gap-x-2 gap-y-0.5 whitespace-nowrap">
-              <span class="font-bold text-slate-500 shrink-0">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
-              <div class="flex items-center gap-1.5 font-mono font-bold text-slate-600">
-                <span id="m-repeat">Putaran: 1x</span>
-                <span id="m-mistake" class="hidden text-rose-600">Salah: 0</span>
-                <span id="m-peek" class="text-amber-600">Intip: 0</span>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <span id="mic-timer" class="font-mono font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 rounded-md">00:00</span>
-                <span id="stt-status" class="font-bold text-slate-400">Mic OFF</span>
-              </div>
-            </div>
-            <div id="voice-monitor" class="w-full min-h-[26px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-0.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
-              <span id="sim-input-display" class="text-slate-400 text-[11px] font-sans" dir="ltr">Monitor suara (otomatis)...</span>
+            <div class="flex items-center justify-between text-[10px] whitespace-nowrap">
+              <span class="font-bold text-slate-500">Target: <span id="active-loc" class="font-mono text-teal-700">-</span></span>
+              <span id="stt-status" class="font-bold text-slate-400">Mic OFF</span>
             </div>
             <div class="grid gap-1.5 items-end" style="grid-template-columns: 2.4fr 1fr 1fr 1fr;">
-              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-extrabold py-3.5 rounded-2xl text-[15px] shadow-md shadow-teal-600/30">🎙️ Mic</button>
-              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">👁️ Intip</button>
-              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">✓ Buka</button>
-              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">↻ Ulangi</button>
+              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-extrabold py-3.5 rounded-2xl text-[15px]">🎙️ Mic</button>
+              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[10px]">👁️ Intip</button>
+              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[10px]">✓ Buka</button>
+              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[10px]">↻ Ulangi</button>
             </div>
           </div>
         </section>
+
+        <section id="tab-mutqin" class="tab-content hidden bg-white p-4 rounded-3xl border border-slate-100 space-y-2">
+          <div class="flex justify-between text-xs font-bold"><span>Mutqin</span><span id="stat-combined-mutqin">0 / 30 Juz</span></div>
+          <div id="mutqin-milestone-list" class="space-y-2 text-xs"></div>
+          <div id="recent-logs-list" class="space-y-2 text-xs"></div>
+        </section>
+        <section id="tab-stats" class="tab-content hidden bg-white p-4 rounded-3xl border border-slate-100">
+          <canvas id="periodChart" class="w-full h-52"></canvas>
+        </section>
+        <section id="tab-admin" class="tab-content hidden bg-white p-4 rounded-3xl border border-slate-100 space-y-2">
+          <div id="admin-whitelist-list" class="space-y-1.5 text-xs"></div>
+        </section>
       </main>
 
-      <!-- MENU / HOME (BANNER NAMA + HADITS MOTIVASI) -->
+      <!-- MENU / HOME -->
       <div id="menu-page" class="hidden fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50 overflow-y-auto bg-slate-50">
         <div class="bg-gradient-to-r from-teal-700 to-teal-800 text-white px-4 pb-12 dome-shape" style="padding-top:calc(1rem + env(safe-area-inset-top,0px));background-image:linear-gradient(135deg,#1e6e63 0%,#134842 100%)">
           <div class="flex items-center justify-between gap-2">
@@ -220,19 +201,25 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button onclick="handleLogout()" class="text-[11px] bg-white/15 border border-white/20 px-3 py-1.5 rounded-xl font-bold">Keluar</button>
-              <button onclick="closeMenu()" aria-label="Tutup" class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 font-bold">✕</button>
+              <button onclick="closeMenu()" class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 font-bold">✕</button>
             </div>
           </div>
         </div>
         <div class="px-3 -mt-8 space-y-3 pb-8">
           <div class="bg-teal-50/90 border border-teal-200 rounded-3xl p-4 space-y-2 shadow-sm">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-extrabold text-teal-900">⭐ MUTIARA HADITS • QURAN DIGITAL MUDAWAMAH</span>
+              <span class="text-[11px] font-extrabold text-teal-900">⭐ MUTIARA HADITS TAHFIZH</span>
               <span id="hadith-src" class="text-[10px] font-bold text-teal-700 bg-white border border-teal-200 rounded-full px-2 py-0.5"></span>
             </div>
             <p id="hadith-ar" class="font-arabic text-right text-2xl leading-loose text-slate-800" dir="rtl"></p>
             <p id="hadith-id" class="text-[12px] italic text-slate-600 leading-relaxed"></p>
             <div id="hadith-dots" class="flex justify-center gap-1.5 pt-1"></div>
+          </div>
+          <div class="space-y-2">
+            <button onclick="switchTab('tab-murajaah', this); closeMenu()" class="nav-btn text-teal-600 font-bold w-full text-left bg-white border border-slate-100 rounded-2xl">Muraja'ah</button>
+            <button onclick="switchTab('tab-mutqin', this); closeMenu()" class="nav-btn text-slate-600 font-medium w-full text-left bg-white border border-slate-100 rounded-2xl">Mutqin</button>
+            <button onclick="switchTab('tab-stats', this); closeMenu()" class="nav-btn text-slate-600 font-medium w-full text-left bg-white border border-slate-100 rounded-2xl">Rekap</button>
+            <button id="nav-btn-admin" onclick="switchTab('tab-admin', this); closeMenu()" class="nav-btn text-slate-600 font-medium hidden w-full text-left bg-white border border-slate-100 rounded-2xl">Admin</button>
           </div>
         </div>
       </div>
@@ -245,22 +232,25 @@
     const ADMIN_EMAIL = "djoddi99@gmail.com";
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const DATA_DIR = './data/qpc1/';
     const PHONE_SESSION_KEY = 'mudawamah_phone_session';
     const THEME_STORAGE_KEY = 'mudawamah_theme_mode';
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const SURAHS = [[1,"Al-Fatihah",1],[2,"Al-Baqarah",2],[78,"An-Naba'",582],[114,"An-Nas",604]];
+    const SURAHS = [[1,"Al-Fatihah",1],[2,"Al-Baqarah",2],[3,"Ali 'Imran",50],[78,"An-Naba'",582],[114,"An-Nas",604]];
     const HADITHS = [
       { ar: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ', id: 'Sebaik-baik kalian adalah orang yang mempelajari Al-Qur\'an dan mengajarkannya.', src: 'HR. Bukhari no. 5027' },
       { ar: 'تَعَاهَدُوا هَذَا الْقُرْآنَ، فَوَالَّذِي نَفْسِي بِيَدِهِ لَهُوَ أَشَدُّ تَفَلُّتًا مِنَ الْإِبِلِ فِي عُقُلِهَا', id: 'Jagalah Al-Qur\'an ini, ia lebih cepat lepas daripada unta dari ikatannya.', src: 'HR. Bukhari no. 5033' }
     ];
 
+    const pageCache = {};
     let currentUser = null, userLogs = [], currentPage = 1, sessionPillar = 'Ziyadah';
-    let sessionStartPage = 1, sessionRepeat = 1, sessionMistakes = 0, sessionPeeks = 0;
-    let sessionTotalRevealed = 0, sessionPagesCompleted = 0, hasUnsavedProgress = false, lastSavedLogId = null;
     let flatWords = [], cursorIdx = 0, revealed = new Set(), peeking = new Set(), reverseKaraoke = false;
-    let hadithIdx = 0;
+    let sessionRepeat = 1, sessionMistakes = 0, sessionPeeks = 0, sessionStartPage = 1, sessionTotalRevealed = 0, sessionPagesCompleted = 0;
+    let hasUnsavedProgress = false, lastSavedLogId = null, sessionMistakeItems = [], hadithIdx = 0;
+    let micOn = false, micStopRequested = false, recognition = null;
 
-    function isValidUuid(v) { return UUID_RE.test(String(v || '').trim()); }
+    const pad3 = (n) => String(n).padStart(3, '0');
+    const isValidUuid = (v) => UUID_RE.test(String(v || '').trim());
     function normalizePhoneID(rawPhone) {
       let digits = String(rawPhone || '').replace(/\D/g, '');
       if (digits.startsWith('0')) digits = '62' + digits.slice(1);
@@ -293,27 +283,12 @@
 
     async function verifyPhoneWhitelistBeforeLogin(rawPhone) {
       const phoneNorm = normalizePhoneID(rawPhone);
-      if (!phoneNorm || phoneNorm.length < 10) return { ok: false, reason: 'Nomor HP tidak valid (gunakan 08 / 628 / +628).' };
-
+      if (!phoneNorm || phoneNorm.length < 10) return { ok: false, reason: 'Nomor HP tidak valid.' };
       const { data: rpcData, error: rpcErr } = await sb.rpc('check_allowed_phone', { p_phone: phoneNorm });
-      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
-        return { ok: true, phone: phoneNorm, entry: rpcData[0] };
-      }
-
-      const { data: rows, error: qErr } = await sb
-        .from('allowed_phones')
-        .select('phone_normalized, full_name, role, is_active')
-        .eq('phone_normalized', phoneNorm)
-        .eq('is_active', true)
-        .limit(1);
-
-      if (!qErr && Array.isArray(rows) && rows.length > 0) {
-        return { ok: true, phone: phoneNorm, entry: rows[0] };
-      }
-
-      const errMsg = rpcErr?.message || qErr?.message;
-      if (errMsg) return { ok: false, reason: `Gagal cek whitelist: ${errMsg}` };
-      return { ok: false, reason: `Nomor ${phoneNorm} tidak ditemukan / nonaktif di allowed_phones.` };
+      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) return { ok: true, phone: phoneNorm, entry: rpcData[0] };
+      const { data: rows, error: qErr } = await sb.from('allowed_phones').select('phone_normalized, full_name, role, is_active').eq('phone_normalized', phoneNorm).eq('is_active', true).limit(1);
+      if (!qErr && Array.isArray(rows) && rows.length > 0) return { ok: true, phone: phoneNorm, entry: rows[0] };
+      return { ok: false, reason: (rpcErr?.message || qErr?.message) ? `Gagal cek whitelist: ${rpcErr?.message || qErr?.message}` : `Nomor ${phoneNorm} tidak terdaftar / nonaktif.` };
     }
 
     async function handlePhoneLogin() {
@@ -323,25 +298,18 @@
       try {
         const check = await verifyPhoneWhitelistBeforeLogin(rawPhone);
         if (!check.ok) return showToast(check.reason, true);
-        const phoneNorm = check.phone;
-        const wlName = (check.entry?.full_name || 'Santri').trim();
-        const wlRole = check.entry?.role || 'user';
-
+        const phoneNorm = check.phone, wlName = (check.entry?.full_name || 'Santri').trim(), wlRole = check.entry?.role || 'user';
         let matchedProfile = null;
         const { data: profByPhone } = await sb.from('profiles').select('*').eq('phone_normalized', phoneNorm).limit(1);
         if (profByPhone?.length) matchedProfile = profByPhone[0];
-
         if (!matchedProfile && wlRole === 'admin' && ADMIN_EMAIL) {
           const { data: profByEmail } = await sb.from('profiles').select('*').ilike('email', ADMIN_EMAIL).limit(1);
           if (profByEmail?.length) matchedProfile = profByEmail[0];
         }
-
         try { localStorage.removeItem(PHONE_SESSION_KEY); } catch (_) {}
-
         const activeUser = matchedProfile && isValidUuid(matchedProfile.id)
           ? { ...matchedProfile, full_name: matchedProfile.full_name || wlName, phone_normalized: phoneNorm, role: wlRole || matchedProfile.role }
           : { id: `phone:${phoneNorm}`, full_name: wlName, email: '', phone_normalized: phoneNorm, role: wlRole, is_active: true };
-
         try { localStorage.setItem(PHONE_SESSION_KEY, JSON.stringify({ phone: phoneNorm, user: activeUser })); } catch (_) {}
         await loadUserProfileFromPhone(activeUser);
         showToast(`Selamat datang, ${activeUser.full_name}!`);
@@ -363,7 +331,9 @@
       const isAdmin = currentUser.role === 'admin' || (currentUser.email && currentUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
       document.getElementById('header-role-badge').classList.toggle('hidden', !isAdmin);
       document.getElementById('menu-role-badge').classList.toggle('hidden', !isAdmin);
+      document.getElementById('nav-btn-admin').classList.toggle('hidden', !isAdmin);
       await fetchUserLogs();
+      await loadQPC2Page(1);
     }
 
     async function fetchUserLogs() {
@@ -382,10 +352,100 @@
       showToast('Anda telah keluar.');
     }
 
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(id)?.classList.remove('hidden');
+      document.getElementById('app-profile-header')?.classList.toggle('hidden', id === 'tab-murajaah');
+      document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('text-teal-600', 'font-bold'); b.classList.add('text-slate-600', 'font-medium'); });
+      if (btn) { btn.classList.remove('text-slate-600', 'font-medium'); btn.classList.add('text-teal-600', 'font-bold'); }
+    }
+
+    function setSessionPillar(p) {
+      sessionPillar = p;
+      document.querySelectorAll('.spillar-btn').forEach(b => {
+        b.className = b.dataset.spillar === p ? 'spillar-btn py-1 rounded-lg bg-teal-600 text-white' : 'spillar-btn py-1 rounded-lg bg-slate-100 text-slate-600';
+      });
+    }
+
+    function loadQPC2PageFromSurahSelect(sel) { loadQPC2Page(sel.value); }
+    async function loadQPC2Page(pageNum) {
+      const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
+      currentPage = p;
+      document.getElementById('page-input').value = String(p);
+      const linesEl = document.getElementById('mushaf-lines');
+      if (!pageCache[p]) {
+        try {
+          const res = await fetch(`${DATA_DIR}page-${pad3(p)}.json`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('404');
+          pageCache[p] = await res.json();
+        } catch {
+          linesEl.innerHTML = `<div class="text-center text-xs text-rose-700 py-6 font-sans" dir="ltr">Gagal memuat <b>${DATA_DIR}page-${pad3(p)}.json</b></div>`;
+          return;
+        }
+      }
+      revealed.clear(); peeking.clear(); cursorIdx = 0;
+      renderPage(pageCache[p]);
+    }
+
+    function renderPage(doc) {
+      const linesEl = document.getElementById('mushaf-lines');
+      if (!doc || !Array.isArray(doc.lines)) return;
+      flatWords = [];
+      linesEl.innerHTML = '';
+      doc.lines.forEach(row => {
+        if (row.type === 'surah-header') {
+          const h = document.createElement('div');
+          h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900';
+          h.textContent = row.text || `سورة ${row.surah || ''}`;
+          linesEl.appendChild(h);
+          return;
+        }
+        if (row.type === 'basmala') {
+          const b = document.createElement('div');
+          b.className = 'basmallah-row font-arabic';
+          b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+          linesEl.appendChild(b);
+          return;
+        }
+        const lineDiv = document.createElement('div');
+        lineDiv.className = `mushaf-line font-arabic ${currentPage === 1 || currentPage === 2 ? 'center-line' : ''}`;
+        (row.words || []).forEach(w => {
+          const idx = flatWords.length;
+          flatWords.push({ idx, word: w.word || '', location: w.location || '' });
+          const sp = document.createElement('span');
+          const hidden = reverseKaraoke && !revealed.has(idx) && !peeking.has(idx);
+          sp.className = ['word-chip', hidden ? 'hidden-word' : '', peeking.has(idx) ? 'peeking' : '', reverseKaraoke && idx === cursorIdx ? 'cursor-active' : ''].filter(Boolean).join(' ');
+          sp.textContent = w.word || '';
+          sp.onclick = () => { cursorIdx = idx; if (reverseKaraoke) revealed.add(idx); renderPage(doc); };
+          lineDiv.appendChild(sp);
+        });
+        linesEl.appendChild(lineDiv);
+      });
+      document.getElementById('meta-page').textContent = `Hal. ${currentPage} / 604`;
+      document.getElementById('progress-label').textContent = `${revealed.size} / ${flatWords.length} kata`;
+      document.getElementById('active-loc').textContent = flatWords[cursorIdx]?.location || '-';
+    }
+
+    function toggleReverseKaraoke() { reverseKaraoke = !reverseKaraoke; renderPage(pageCache[currentPage]); }
+    function peekCurrent() { if (cursorIdx < flatWords.length) { sessionPeeks++; peeking.add(cursorIdx); renderPage(pageCache[currentPage]); setTimeout(() => { peeking.delete(cursorIdx); renderPage(pageCache[currentPage]); }, 2500); } }
+    function revealCurrent() { if (cursorIdx < flatWords.length) { revealed.add(cursorIdx); sessionTotalRevealed++; hasUnsavedProgress = true; cursorIdx++; renderPage(pageCache[currentPage]); } }
+    function resetPage(inc = false) { if (inc) sessionRepeat++; revealed.clear(); peeking.clear(); cursorIdx = 0; renderPage(pageCache[currentPage]); }
+
+    function toggleMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('btn-mic'), st = document.getElementById('stt-status');
+      if (micOn) { micStopRequested = true; micOn = false; try { recognition?.stop(); } catch (_) {} btn.textContent = '🎙️ Mic'; st.textContent = 'Mic OFF'; return; }
+      if (!SR) return showToast('Browser tidak mendukung STT.', true);
+      const rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = false; rec.interimResults = true;
+      rec.onstart = () => { micOn = true; micStopRequested = false; btn.textContent = '⏹️ Stop'; st.textContent = 'Mendengarkan...'; };
+      rec.onresult = () => { if (cursorIdx < flatWords.length) { revealed.add(cursorIdx); sessionTotalRevealed++; hasUnsavedProgress = true; cursorIdx++; renderPage(pageCache[currentPage]); } };
+      rec.onend = () => { if (micOn && !micStopRequested) { try { rec.start(); } catch (_) {} } else { micOn = false; btn.textContent = '🎙️ Mic'; st.textContent = 'Mic OFF'; } };
+      recognition = rec; rec.start();
+    }
+
     async function commitMurajaahToCloud(isAuto = false) {
       if (!currentUser) return showToast("Silakan login dulu", true);
-      const pStart = Math.min(sessionStartPage, currentPage);
-      const pEnd = Math.max(sessionStartPage, currentPage);
+      const pStart = Math.min(sessionStartPage, currentPage), pEnd = Math.max(sessionStartPage, currentPage);
       const surahSel = document.getElementById('surah-select');
       const surahLabel = surahSel?.options?.[surahSel.selectedIndex]?.text || `Hal ${pEnd}`;
       const extraNotes = document.getElementById('session-notes').value.trim();
@@ -398,14 +458,9 @@
       const payload = {
         pillar: sessionPillar,
         surah: `QS. ${surahLabel.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '')}`,
-        juz: juzEst,
-        page: pEnd,
-        page_start: pStart,
-        page_end: pEnd,
-        portion_value: totalPortion,
-        repetition_count: sessionRepeat,
-        mistakes_count: sessionMistakes,
-        quality: autoQuality,
+        juz: juzEst, page: pEnd, page_start: pStart, page_end: pEnd,
+        portion_value: totalPortion, repetition_count: sessionRepeat,
+        mistakes_count: sessionMistakes, quality: autoQuality,
         notes: extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary
       };
 
@@ -426,13 +481,6 @@
       document.getElementById('session-notes').value = '';
       if (!isAuto) showToast("Setoran berhasil disimpan!");
       await fetchUserLogs();
-    }
-
-    function setSessionPillar(p) {
-      sessionPillar = p;
-      document.querySelectorAll('.spillar-btn').forEach(b => {
-        b.className = b.dataset.spillar === p ? 'spillar-btn py-1 rounded-lg bg-teal-600 text-white' : 'spillar-btn py-1 rounded-lg bg-slate-100 text-slate-600';
-      });
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
