@@ -79,7 +79,7 @@
     /* ===== Layout muraja'ah lapang ===== */
     #main-dashboard { padding-bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)); }
     .mj-frame { border-radius: 0.6rem; border-width: 2px; box-shadow: inset 0 0 0 1px var(--brand), inset 0 0 0 3px var(--paper-ring), inset 0 0 0 3.5px var(--gold); }
-    .mj-frame .mushaf-line { line-height: 1.7; padding: 0.04rem 0; gap: 0; }
+    .mj-frame .mushaf-line { line-height: 1.7; padding: 0.04rem 0; column-gap: calc(var(--mushaf-fs, 18px) * 0.1); }
     .mj-frame .word-chip { padding: 0 1px; }
     #menu-page .nav-btn { padding: 0.75rem 0.875rem; }
     #menu-page .nav-btn.text-teal-600 { background: rgba(30,110,99,0.1); border-color: rgba(30,110,99,0.35); }
@@ -1035,6 +1035,7 @@
       document.getElementById('nav-btn-admin').classList.toggle('hidden', !isAdmin);
       if (isAdmin) loadAdminData();
       await fetchUserLogs(); updateDashboardUI(); loadQPC2Page(1);
+      loadInfoBanners(true);
     }
 
     async function handleLogout() {
@@ -1208,6 +1209,7 @@
     function switchAdminSubTab(sub) {
       ['whitelist','leaderboard','announcement','promo'].forEach(s => { document.getElementById(`admin-sub-${s}`).classList.add('hidden'); document.getElementById(`btn-adm-sub-${s}`).className = "py-1.5 rounded-xl text-slate-500 hover:text-slate-800"; });
       document.getElementById(`admin-sub-${sub}`).classList.remove('hidden'); document.getElementById(`btn-adm-sub-${sub}`).className = "py-1.5 rounded-xl bg-white text-teal-700 shadow-sm";
+      if (sub === 'announcement' || sub === 'promo') loadInfoBanners(true);
       if (sub === 'leaderboard') setTimeout(() => renderAdminTrafficChartByName(allUsersData, allGlobalLogs), 60);
     }
 
@@ -1270,11 +1272,13 @@
     }
 
     async function saveAnnouncementSettings() {
+      if (document.getElementById('input-ann-active').checked && (!document.getElementById('input-ann-title').value.trim() || !document.getElementById('input-ann-content').value.trim())) return showToast('Judul dan isi pengumuman wajib diisi!', true);
       const { error } = await sb.from('announcement_settings').upsert({ id: 1, is_active: document.getElementById('input-ann-active').checked, title: document.getElementById('input-ann-title').value.trim() || '-', content: document.getElementById('input-ann-content').value.trim() || '-', source: document.getElementById('input-ann-source').value.trim() || 'Info Admin', updated_at: new Date().toISOString() });
       if (error) return showToast(error.message, true); showToast("Pengumuman disimpan!"); loadInfoBanners(true);
     }
 
     async function savePromoSettings() {
+      if (document.getElementById('input-promo-active').checked && (!document.getElementById('input-promo-title').value.trim() || !document.getElementById('input-promo-desc').value.trim())) return showToast('Judul dan deskripsi promosi wajib diisi!', true);
       const { error } = await sb.from('promo_settings').upsert({ id: 1, is_active: document.getElementById('input-promo-active').checked, badge: document.getElementById('input-promo-badge').value.trim() || 'PROMO', title: document.getElementById('input-promo-title').value.trim() || '-', description: document.getElementById('input-promo-desc').value.trim() || '-', cta_text: document.getElementById('input-promo-cta').value.trim() || 'Beli', target_url: document.getElementById('input-promo-url').value.trim() || '#', updated_at: new Date().toISOString() });
       if (error) return showToast(error.message, true); showToast("Promo disimpan!"); loadInfoBanners(true);
     }
@@ -1445,7 +1449,8 @@
     function fitMushafLines() {
       const wrap = document.getElementById('mushaf-lines'); if (!wrap) return;
       const lines = wrap.querySelectorAll('.mushaf-line'); if (!lines.length) return;
-      let fs = 48;
+      let fs = stdFs > 0 ? stdFs : 48;
+      if (stdFsW !== wrap.clientWidth && !stdFsBusy) ensureStdFs();
       for (let i = 0; i < 8; i++) {
         wrap.style.setProperty('--mushaf-fs', fs.toFixed(2) + 'px');
         let worst = 1;
@@ -1454,6 +1459,40 @@
         fs = Math.max(MUSHAF_MIN_FS, fs * worst * 0.99);
       }
     }
+    
+    /* ===== Ukuran huruf STANDAR mengikuti halaman 3 (Al-Baqarah 6-16) =====
+       Semua halaman memakai ukuran yang sama dengan halaman 3 (seperti mushaf cetak);
+       hanya jika suatu halaman tidak muat, ukurannya disusutkan seperlunya agar tidak terpotong. */
+    let stdFs = 0, stdFsW = 0, stdFsBusy = false;
+    async function ensureStdFs() {
+      const wrap = document.getElementById('mushaf-lines'); if (!wrap || stdFsBusy) return;
+      const w = wrap.clientWidth; if (!w || w === stdFsW) return; stdFsBusy = true;
+      let probe = null;
+      try {
+        if (!pageCache[3]) { const r = await fetch(`${DATA_DIR}page-003.json`, { cache: 'no-store' }); if (!r.ok) throw new Error('404'); pageCache[3] = await r.json(); }
+        const doc = pageCache[3]; probe = document.createElement('div');
+        probe.className = 'font-arabic space-y-0.5 py-0.5'; probe.setAttribute('dir', 'rtl'); probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;top:0;left:${wrap.offsetLeft}px;width:${w}px`;
+        (doc.lines || []).forEach(row => {
+          if (!Array.isArray(row.words) || !row.words.length) return;
+          const ln = document.createElement('div'); ln.className = 'mushaf-line font-arabic';
+          row.words.forEach(wd => { const sp = document.createElement('span'); sp.className = 'word-chip'; sp.textContent = wd.word || ''; ln.appendChild(sp); });
+          probe.appendChild(ln);
+        });
+        wrap.parentElement.appendChild(probe);
+        const lines = probe.querySelectorAll('.mushaf-line'); let fs = 48;
+        for (let i = 0; i < 8 && lines.length; i++) {
+          probe.style.setProperty('--mushaf-fs', fs.toFixed(2) + 'px'); let worst = 1;
+          lines.forEach(l => { const avail = l.clientWidth, need = mushafLineNeed(l); if (avail > 0 && need > avail) worst = Math.min(worst, avail / need); });
+          if (worst >= 1 || fs <= MUSHAF_MIN_FS) break; fs = Math.max(MUSHAF_MIN_FS, fs * worst * 0.99);
+        }
+        if (lines.length) { stdFs = fs; stdFsW = w; }
+      } catch (e) { console.warn('Ukuran standar halaman 3 gagal dihitung:', e); stdFsW = w; }
+      finally { if (probe && probe.parentElement) probe.parentElement.removeChild(probe); stdFsBusy = false; }
+      fitMushafLines();
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { stdFsW = 0; ensureStdFs(); });
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { stdFsW = 0; ensureStdFs(); });
     (function setupMushafAutoFit() {
       const wrap = document.getElementById('mushaf-lines'); if (!wrap) return;
       let lastW = -1;
@@ -1624,6 +1663,7 @@
       const hdr = document.getElementById('app-profile-header'); if (hdr) hdr.classList.toggle('hidden', id === 'tab-murajaah');
       document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('text-teal-600', 'font-bold'); b.classList.add('text-slate-400', 'font-medium'); });
       btn.classList.remove('text-slate-400', 'font-medium'); btn.classList.add('text-teal-600', 'font-bold');
+      if (id === 'tab-admin') loadInfoBanners(true);
       if (id === 'tab-stats') setTimeout(() => renderPeriodicStats(), 80); else if (id === 'tab-mutqin') renderMutqinMilestones();
     }
 
@@ -1797,25 +1837,30 @@
     }
   
     /* ===== Info & Jualan di laman menu (baca dari Supabase) ===== */
-    let infoCache = { ann: null, promo: null }, infoLastLoad = 0;
+    let infoCache = { ann: null, promo: null, loaded: false }, infoLastLoad = 0;
     function annSeenKey() { return 'ann_seen_' + ((typeof currentUser !== 'undefined' && currentUser && (currentUser.id || currentUser.email)) || 'x'); }
     function markAnnSeen() { try { if (infoCache.ann && infoCache.ann.updated_at) localStorage.setItem(annSeenKey(), infoCache.ann.updated_at); } catch (e) {} const d = document.getElementById('menu-dot'); if (d) d.classList.add('hidden'); }
     async function loadInfoBanners(force) {
       if (typeof sb === 'undefined' || !sb) return;
-      if (!force && Date.now() - infoLastLoad < 60000) return;
-      infoLastLoad = Date.now();
+      if (!force && infoCache.loaded && Date.now() - infoLastLoad < 60000) return;
+      const $ = id => document.getElementById(id);
+      let A = null, P = null;
       try {
-        const [a, p] = await Promise.all([sb.from('announcement_settings').select('*').eq('id', 1).maybeSingle(), sb.from('promo_settings').select('*').eq('id', 1).maybeSingle()]);
-        infoCache.ann = a && a.data || null; infoCache.promo = p && p.data || null;
-      } catch (e) { return; }
-      const A = infoCache.ann, P = infoCache.promo, $ = id => document.getElementById(id);
+        const ra = await sb.from('announcement_settings').select('*').eq('id', 1).single();
+        if (ra.error) console.warn('Pengumuman:', ra.error.message); else A = ra.data;
+      } catch (e) { console.warn('Gagal memuat pengumuman:', e); }
+      try {
+        const rp = await sb.from('promo_settings').select('*').eq('id', 1).single();
+        if (rp.error) console.warn('Promo:', rp.error.message); else P = rp.data;
+      } catch (e) { console.warn('Gagal memuat banner promo:', e); }
+      infoCache = { ann: A, promo: P, loaded: true }; infoLastLoad = Date.now();
       const annOn = !!(A && A.is_active), promoOn = !!(P && P.is_active);
       $('menu-ann').classList.toggle('hidden', !annOn);
       if (annOn) { $('menu-ann-title').textContent = A.title || ''; $('menu-ann-content').textContent = A.content || ''; $('menu-ann-source').textContent = A.source || 'Info Admin'; }
       $('menu-promo').classList.toggle('hidden', !promoOn);
       if (promoOn) {
-        $('menu-promo-badge').textContent = P.badge || 'PROMO'; $('menu-promo-title').textContent = P.title || ''; $('menu-promo-desc').textContent = P.description || '';
-        const a2 = $('menu-promo-cta'); a2.textContent = P.cta_text || 'Lihat'; const u = (P.target_url || '').trim();
+        $('menu-promo-badge').textContent = P.badge || 'PROMO SPESIAL'; $('menu-promo-title').textContent = P.title || ''; $('menu-promo-desc').textContent = P.description || '';
+        const a2 = $('menu-promo-cta'); a2.textContent = (P.cta_text || 'Beli Sekarang') + ' ➔'; const u = (P.target_url || '').trim();
         if (/^https?:\/\//i.test(u)) { a2.setAttribute('href', u); a2.classList.remove('hidden'); } else { a2.removeAttribute('href'); a2.classList.add('hidden'); }
       }
       let seen = null; try { seen = localStorage.getItem(annSeenKey()); } catch (e) {}
