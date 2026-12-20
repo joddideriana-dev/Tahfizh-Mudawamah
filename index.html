@@ -1360,10 +1360,6 @@
     function openMutqinMistakeModal(surah, ayah) {
       if (micOn && !micPausedForModal) { micPausedForModal = true; try { recognition?.stop(); } catch (_) {} }
       document.getElementById('mm-location-label').textContent = `Lokasi: ${surah} Ayat ${ayah}`;
-      document.getElementById('mm-similar-box').classList.add('hidden');
-      const simSel = document.getElementById('mm-sim-surah');
-      if (simSel && !simSel.options.length) simSel.innerHTML = SURAHS.map(([no, name]) => `<option value="QS. ${name}">${no}. ${name}</option>`).join('');
-      document.getElementById('mm-sim-ayah').value = '';
       const mmRewind = document.getElementById('mm-rewind-ayat'), barRewind = document.getElementById('rewind-ayat-count');
       if (mmRewind && barRewind) mmRewind.value = barRewind.value || '3';
       document.getElementById('mutqin-mistake-modal').classList.remove('hidden');
@@ -1375,14 +1371,8 @@
     }
 
     function selectMutqinReason(reason) {
-      if (reason === 'Ayat Mirip') { document.getElementById('mm-similar-box').classList.remove('hidden'); return; }
+      if (reason === 'Ayat Mirip') { openSimilarFinder('mistake'); return; }
       const { surah, ayah } = getCurrentSurahAndAyah(); sessionMistakeItems.push({ surah, ayah, type: reason }); renderSessionMistakeList(); closeMutqinMistakeModalAndResumeMic();
-    }
-
-    function confirmMutqinSimilar() {
-      const { surah, ayah } = getCurrentSurahAndAyah();
-      sessionMistakeItems.push({ surah, ayah, type: 'Ayat Mirip', similar_surah: document.getElementById('mm-sim-surah').value, similar_ayah: parseInt(document.getElementById('mm-sim-ayah').value, 10) || 1 });
-      renderSessionMistakeList(); closeMutqinMistakeModalAndResumeMic();
     }
 
     function dismissMutqinMistakeAsFalseAlarm() { if (sessionMistakes > 0) sessionMistakes--; updateSessionMetrics(); closeMutqinMistakeModalAndResumeMic(); }
@@ -1931,15 +1921,6 @@
           <button type="button" onclick="rewindOnMandeg('page', true)" class="bg-white border border-amber-300 text-amber-900 font-bold py-1.5 rounded-xl text-[10px]">⏮ Awal Halaman</button>
         </div>
       </div>
-      <div id="mm-similar-box" class="hidden bg-orange-50/70 border border-orange-200 rounded-2xl p-2.5 space-y-1.5">
-        <p class="text-[10px] font-bold text-orange-900">Mirip dengan hafalan sebelumnya:</p>
-        <button type="button" onclick="openSimilarFinder('mistake')" class="w-full bg-white border border-orange-300 text-orange-800 font-bold py-1.5 rounded-xl text-[10px]">🔍 Cari Otomatis dari Hafalan Saya</button>
-        <div class="flex gap-1.5">
-          <select id="mm-sim-surah" class="flex-1 bg-white border border-orange-200 rounded-xl px-2 py-1 text-[10px] font-semibold"></select>
-          <input id="mm-sim-ayah" type="number" min="1" placeholder="Ayat" class="w-16 bg-white border border-orange-200 rounded-xl px-2 py-1 text-[10px] text-center font-bold">
-        </div>
-        <button type="button" onclick="confirmMutqinSimilar()" class="w-full bg-orange-600 text-white font-bold py-1.5 rounded-xl text-[10px]">Simpan Ayat Mirip</button>
-      </div>
       <button type="button" onclick="dismissMutqinMistakeAsFalseAlarm()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-xl text-[11px]">Abaikan / Bukan Salah (Lanjut Mic)</button>
     </div>
   </div>
@@ -1957,11 +1938,6 @@
         <div class="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
           <button type="button" id="sim-mode-safe" onclick="simSetRefMode('safe')" class="py-1.5 rounded-xl border">Ayat terakhir terbaca (aman)</button>
           <button type="button" id="sim-mode-cursor" onclick="simSetRefMode('cursor')" class="py-1.5 rounded-xl border">Ayat target sekarang</button>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <select id="sim-man-surah" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[10px] font-semibold"></select>
-          <input id="sim-man-ayah" type="number" min="1" placeholder="Ayat" class="w-16 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[10px] text-center font-bold">
-          <button type="button" onclick="simSearchManual()" class="px-3 py-1.5 rounded-xl bg-teal-600 text-white font-bold text-[10px]">Cari</button>
         </div>
         <div class="flex items-center gap-1.5 text-[10px] font-bold">
           <span class="text-slate-500">Cari di:</span>
@@ -2136,8 +2112,6 @@
   async function openSimilarFinder(ctx) {
     SIM.ctx = ctx || 'panel';
     if (SIM.ctx !== 'mistake' && micOn && !micPausedForModal) { micPausedForModal = true; try { recognition?.stop(); } catch (_) {} }
-    const sel = document.getElementById('sim-man-surah');
-    if (!sel.options.length) sel.innerHTML = SURAHS.map(([no, name]) => `<option value="${no}">${no}. ${name}</option>`).join('');
     SIM.refMode = (SIM.ctx === 'mistake' || !reverseKaraoke) ? 'cursor' : 'safe';
     document.getElementById('similar-finder-modal').classList.remove('hidden');
     document.getElementById('sim-ai-card').classList.add('hidden');
@@ -2150,11 +2124,6 @@
   }
   function simSetRefMode(m) { SIM.refMode = m; simPaintControls(); simRun(null); }
   function simToggleScope(k) { SIM.scope[k] = !SIM.scope[k]; if (!Object.values(SIM.scope).some(Boolean)) SIM.scope[k] = true; simPaintControls(); if (SIM.ref) simRender(); }
-  function simSearchManual() {
-    const s = parseInt(document.getElementById('sim-man-surah').value, 10), a = parseInt(document.getElementById('sim-man-ayah').value, 10);
-    if (!s || !a) return showToast('Isi surah dan nomor ayat dulu', true); simRun({ s, a });
-  }
-
   async function simRun(manualLoc) {
     const run = ++SIM.runId; SIM.flags = simBuildPageFlags();
     const res = document.getElementById('sim-results'); res.innerHTML = ''; document.getElementById('sim-more').classList.add('hidden');
@@ -2213,10 +2182,10 @@
   function simPick(key) {
     const e = SIM.index.get(key); if (!e) return;
     if (SIM.ctx === 'mistake') {
-      const ss = document.getElementById('mm-sim-surah'), aa = document.getElementById('mm-sim-ayah');
-      if (ss) ss.value = `QS. ${simSurahName(e.s)}`; if (aa) aa.value = e.a;
-      document.getElementById('mm-similar-box').classList.remove('hidden');
-      closeSimilarFinder(); showToast(`Terpilih: ${simLabel(e)} — tekan "Simpan Ayat Mirip"`); return;
+      const { surah, ayah } = getCurrentSurahAndAyah();
+      sessionMistakeItems.push({ surah, ayah, type: 'Ayat Mirip', similar_surah: `QS. ${simSurahName(e.s)}`, similar_ayah: e.a });
+      renderSessionMistakeList(); closeSimilarFinder(); closeMutqinMistakeModalAndResumeMic();
+      showToast(`Dicatat: ${surah} ${ayah} mirip ${simLabel(e)}`); return;
     }
     const ref = SIM.ref; if (!ref) return;
     sessionMistakeItems.push({ surah: `QS. ${simSurahName(ref.s)}`, ayah: ref.a, type: 'Ayat Mirip', similar_surah: `QS. ${simSurahName(e.s)}`, similar_ayah: e.a });
