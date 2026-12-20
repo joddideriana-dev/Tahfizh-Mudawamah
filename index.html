@@ -1295,7 +1295,7 @@
       let y = 30; d.forEach((s, i) => { doc.setFontSize(9); doc.text(`${i + 1}. ${s.name} - Mutqin: ${s.mutqinJuz} Juz - Ziyadah: ${s.ziyadahCount}x`, 14, y); y += 6; }); doc.save('Laporan_Master_Tahfizh.pdf');
     }
 
-    let targetSurahStartNo = null;
+    let targetSurahStartNo = null, activeSurahNo = null;
     function populateSurahDropdown() { document.getElementById('surah-select').innerHTML = SURAHS.map(([no, name, page]) => `<option value="${page}" data-surah-no="${no}">${no}. ${name} (Hal. ${page})</option>`).join(''); }
     function loadQPC2PageFromSurahSelect(selEl) { const opt = selEl.options[selEl.selectedIndex]; loadQPC2Page(selEl.value, false, opt ? parseInt(opt.dataset.surahNo, 10) : null); }
     function syncSurahDropdown(pageNum) { let activeStart = 1; for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; } document.getElementById('surah-select').value = String(activeStart); }
@@ -1414,7 +1414,7 @@
 
     async function loadQPC2Page(pageNum, preserveSession = false, targetSurahNo = null) {
       if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
-      targetSurahStartNo = targetSurahNo || null;
+      targetSurahStartNo = targetSurahNo || null; if (targetSurahNo) activeSurahNo = targetSurahNo;
       const p = Math.max(1, Math.min(604, Number(pageNum) || 1)); currentPage = p;
       document.getElementById('page-input').value = String(p); syncSurahDropdown(p); updateJuzCycleBanner();
       const linesEl = document.getElementById('mushaf-lines');
@@ -1508,6 +1508,11 @@
     function renderPage(doc, flashIdx = -1) {
       const linesEl = document.getElementById('mushaf-lines'); if (!doc || !Array.isArray(doc.lines)) return;
       flatWords = []; const isCentered = currentPage === 1 || currentPage === 2; linesEl.innerHTML = '';
+      if (activeSurahNo) {
+        const locs = []; doc.lines.forEach(r => { if (Array.isArray(r.words)) r.words.forEach(w => locs.push(String(w.location || ''))); });
+        const k = locs.findIndex(l => l.startsWith(`${activeSurahNo}:`));
+        if (k > 0 && locs[k].split(':')[1] === '1') { for (let j = 0; j < k; j++) revealed.add(j); if (cursorIdx < k) cursorIdx = k; }
+      }
       doc.lines.forEach(row => {
         if (row.type === 'surah-header') { const h = document.createElement('div'); h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900'; h.textContent = row.text || `سورة ${row.surah || ''}`; linesEl.appendChild(h); return; }
         if (row.type === 'basmala') { const b = document.createElement('div'); b.className = 'basmallah-row font-arabic'; b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'; linesEl.appendChild(b); return; }
