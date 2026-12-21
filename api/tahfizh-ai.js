@@ -35,50 +35,74 @@ export default async function handler(req, res) {
     }
   }
 
+  // ---- Daftar model (bisa diganti tanpa ubah kode: env GEMINI_MODELS / GROQ_MODELS, dipisah koma) ----
+  // Model lama (gemini-2.5-flash, llama-3.3-70b-versatile) sudah dihentikan. Urutan = dicoba dari kiri.
+  const splitList = (v, def) => (v || def).split(",").map((x) => x.trim()).filter(Boolean);
+  const GEMINI_MODELS = splitList(
+    process.env.GEMINI_MODELS || process.env.GEMINI_MODEL,
+    "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash"
+  );
+  const GROQ_MODELS = splitList(
+    process.env.GROQ_MODELS || process.env.GROQ_MODEL,
+    "openai/gpt-oss-120b,openai/gpt-oss-20b"
+  );
+  // model yang terakhir berhasil dicoba lebih dulu (berlaku selama instance fungsi masih hangat)
+  const pref = (list, good) => (good && list.includes(good) ? [good, ...list.filter((m) => m !== good)] : list);
+  const short = (t, n = 110) => String(t || "").replace(/\s+/g, " ").slice(0, n);
+
   async function callGroq(prompt, systemPrompt, opts = {}) {
     if (!groqKey) {
       errors.push("Groq: GROQ_API_KEY belum diisi di Vercel");
       return null;
     }
-    if (remaining() < 2000) {
-      errors.push("Groq: waktu habis sebelum dipanggil");
-      return null;
-    }
-    try {
-      const payload = {
-        model: "llama-3.3-70b-versatile",
-        temperature: 0.2,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: prompt },
-        ],
-      };
-      if (opts.json) payload.response_format = { type: "json_object" };
-      const r = await fetchWithTimeout(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${groqKey}`,
-          },
-          body: JSON.stringify(payload),
-        },
-        12000
-      );
-      if (!r.ok) {
-        const t = await r.text().catch(() => "");
-        errors.push(`Groq HTTP ${r.status}: ${t.slice(0, 160)}`);
-        return null;
+    for (const model of pref(GROQ_MODELS, globalThis.__tahfizhGroqOk)) {
+      // varian 1: reasoning ringan + JSON mode; varian 2: polos (kalau model menolak parameter)
+      const variants = [{ reasoning_effort: "low", ...(opts.json ? { response_format: { type: "json_object" } } : {}) }, {}];
+      for (const extra of variants) {
+        if (remaining() < 2000) {
+          errors.push("Groq: waktu habis");
+          return null;
+        }
+        try {
+          const r = await fetchWithTimeout(
+            "https://api.groq.com/openai/v1/chat/completions",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+              body: JSON.stringify({
+                model,
+                temperature: 0.2,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: prompt },
+                ],
+                ...extra,
+              }),
+            },
+            12000
+          );
+          if (!r.ok) {
+            const t = await r.text().catch(() => "");
+            errors.push(`Groq ${model} HTTP ${r.status}: ${short(t)}`);
+            if (r.status === 400) continue; // coba varian polos
+            if (r.status === 401 || r.status === 403 || r.status === 429) return null; // key/kuota: model lain tak membantu
+            break; // 404/5xx: model berikutnya
+          }
+          const j = await r.json();
+          const text = j?.choices?.[0]?.message?.content || null;
+          if (text) {
+            globalThis.__tahfizhGroqOk = model;
+            return text;
+          }
+          errors.push(`Groq ${model}: jawaban kosong`);
+          break;
+        } catch (e) {
+          errors.push(`Groq ${model}: ${e?.name === "AbortError" ? "timeout" : short(e?.message || e)}`);
+          break;
+        }
       }
-      const j = await r.json();
-      const text = j?.choices?.[0]?.message?.content || null;
-      if (!text) errors.push("Groq: jawaban kosong");
-      return text;
-    } catch (e) {
-      errors.push(`Groq: ${e?.name === "AbortError" ? "timeout" : String(e?.message || e)}`);
-      return null;
     }
+    return null;
   }
 
   async function callGemini(prompt, systemPrompt, opts = {}) {
@@ -87,43 +111,56 @@ export default async function handler(req, res) {
       return null;
     }
     for (let i = 0; i < geminiKeys.length; i++) {
-      if (remaining() < 2000) {
-        errors.push("Gemini: waktu habis sebelum semua key dicoba");
-        return null;
-      }
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKeys[i])}`;
-        const generationConfig = {
-          temperature: 0.2,
-          // Matikan "thinking" agar respons cepat (ringkasan tidak butuh penalaran panjang).
-          thinkingConfig: { thinkingBudget: 0 },
-        };
-        if (opts.json) generationConfig.responseMimeType = "application/json";
-        const r = await fetchWithTimeout(
-          url,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemPrompt }] },
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig,
-            }),
-          },
-          12000
-        );
-        if (!r.ok) {
-          const t = await r.text().catch(() => "");
-          errors.push(`Gemini key#${i + 1} HTTP ${r.status}: ${t.slice(0, 160)}`);
-          continue;
+      let nextKey = false;
+      for (const model of pref(GEMINI_MODELS, globalThis.__tahfizhGeminiOk)) {
+        if (nextKey) break;
+        // Gemini 3.x: TANPA temperature/thinkingBudget (sudah tidak dianjurkan); pakai thinkingLevel rendah agar cepat.
+        // Varian 2 = tanpa thinkingConfig, bila model menolak thinkingLevel.
+        const variants = [{ thinkingConfig: { thinkingLevel: "low" } }, {}];
+        for (const extra of variants) {
+          if (remaining() < 2000) {
+            errors.push("Gemini: waktu habis");
+            return null;
+          }
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKeys[i])}`;
+            const generationConfig = { ...extra };
+            if (opts.json) generationConfig.responseMimeType = "application/json";
+            const r = await fetchWithTimeout(
+              url,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+                  contents: [{ role: "user", parts: [{ text: prompt }] }],
+                  generationConfig,
+                }),
+              },
+              12000
+            );
+            if (!r.ok) {
+              const t = await r.text().catch(() => "");
+              errors.push(`Gemini key#${i + 1} ${model} HTTP ${r.status}: ${short(t)}`);
+              if (r.status === 400) continue; // coba varian tanpa thinkingConfig
+              if (r.status === 401 || r.status === 403 || r.status === 429) { nextKey = true; }
+              break; // 404/5xx: model berikutnya (atau key berikutnya)
+            }
+            const j = await r.json();
+            const parts = j?.candidates?.[0]?.content?.parts || [];
+            const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+            if (text) {
+              globalThis.__tahfizhGeminiOk = model;
+              return text;
+            }
+            errors.push(`Gemini ${model}: jawaban kosong (${j?.candidates?.[0]?.finishReason || j?.promptFeedback?.blockReason || "?"})`);
+            break;
+          } catch (e) {
+            errors.push(`Gemini ${model}: ${e?.name === "AbortError" ? "timeout" : short(e?.message || e)}`);
+            break;
+          }
         }
-        const j = await r.json();
-        const parts = j?.candidates?.[0]?.content?.parts || [];
-        const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
-        if (text) return text;
-        errors.push(`Gemini key#${i + 1}: jawaban kosong (${j?.candidates?.[0]?.finishReason || j?.promptFeedback?.blockReason || "?"})`);
-      } catch (e) {
-        errors.push(`Gemini key#${i + 1}: ${e?.name === "AbortError" ? "timeout" : String(e?.message || e)}`);
+        if (nextKey) break;
       }
     }
     return null;
