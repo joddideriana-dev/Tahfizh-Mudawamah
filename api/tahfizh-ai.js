@@ -143,15 +143,50 @@ export default async function handler(req, res) {
 
     // Mode 2a: Ringkasan sesi otomatis (resume, saran, motivasi) setelah mic dihentikan (Mutqin / Ulang 7 Hari)
     if (body.mode === "post_session_mudawamah_plan") {
-      const sysSum = [
-        "Anda pendamping muraja'ah Al-Qur'an berdasarkan Panduan Tahfizh Metode Mudawamah (Pontren Izhharul Haq Garut).",
+      // ---- Perlakuan dibedakan: Mutqin (Tahap 4, pemeliharaan) vs Ulang 7 Hari (Tahap 3, penguatan + evaluasi warna) ----
+      const isMutqinPillar = /mutqin/i.test(String(body.pillar || ""));
+      const nMutqin = Number(body.mutqinJuzCount) || 0;
+      const jatahMutqin = nMutqin >= 21 ? 3 : nMutqin >= 11 ? 2 : 1; // tabel panduan: 1-10 juz=1, 11-20=2, 21-30=3 juz/hari
+      const pagesRead = Number(body.pagesRead) || 0;
+      const durMin = (Number(body.durationSec) || 0) / 60;
+      const tempoBaca = {
+        menitPerHalaman: pagesRead >= 1 && durMin > 0 ? Math.round((durMin / pagesRead) * 10) / 10 : null,
+        patokan: "tartil sekitar 40 menit per juz (+-2 menit/halaman); jangan kurang dari 30 menit per juz (+-1,5 menit/halaman)",
+      };
+      const cyc = body.juzCycle || {};
+      const hariKe = Math.min(7, Math.max(1, Number(cyc.daySpan) || 1));
+      const fokusHari =
+        hariKe === 1 ? "Hari 1: menguatkan hafalan setelah Tuntas, murajaah tanpa melihat mushaf, evaluasi warna."
+        : hariKe === 2 ? "Hari 2: murajaah tanpa melihat mushaf, evaluasi warna."
+        : hariKe === 3 ? "Hari 3: perhatikan bagian yang masih ragu; saat lupa mundur beberapa ayat atau lebih utama mulai dari awal halaman tempat ayat itu berada; evaluasi warna."
+        : "Hari 4-7: murajaah 1 juz penuh, evaluasi warna.";
+
+      const rulesCommon = [
+        "Anda pendamping muraja'ah Al-Qur'an berdasarkan Panduan Tahfizh Metode Mudawamah (Pontren Izhharul Haq Garut). Ikuti HANYA aturan di bawah ini; jangan menambah aturan sendiri dan jangan mengarang angka.",
         "Tugas: beri ringkasan singkat setelah SATU sesi muraja'ah, berdasarkan data teks/log yang diberikan (BUKAN analisis suara, BUKAN vonis). Jangan mengarang data yang tidak ada.",
         'Balas HANYA JSON valid dengan kunci: {"resume":string,"saran":string,"motivasi":string}. Bahasa Indonesia, hangat, ringkas.',
-        "resume = 2-3 kalimat: apa yang dibaca (pilar, juz, halaman), jumlah salah & intip, titik yang tercatat (sebut lokasi surah:ayat bila ada), dan posisi progres (putaran x/7 dan hari ke-x dari 7; atau bila cicilan.isPartial=true sebutkan juz baru terbaca x dari y halaman dan masih bisa dilanjutkan paling lambat besok).",
         "Catatan jenis 'Mandeg' dan 'Tidak maju' dicatat otomatis oleh aplikasi dan bisa kurang akurat (mis. suara tidak terbaca mic): sebut sebagai indikasi, jangan menuduh. Jenis 'Ulang dari awal halaman' hanya penanda pengulangan, bukan salah.",
-        "saran = 2-4 poin pendek bernomor, dipisah baris baru, konkret sesuai aturan Mudawamah: 7 hari minimal 1 juz/hari; Hijau (<=2 salah) / Kuning (3-5) / Merah (>5); Kuning +3 hari -> 10 hari; Merah +3 hari lalu +4 hari -> 14 hari; 7 putaran yang selesai sebelum 7 hari tetap menunggu hari ke-7; jangan ziyadah juz baru sebelum juz aktif Hijau/Mutqin; pemeliharaan Mutqin berurutan 1 juz/hari untuk 1-10 juz, 2 juz/hari untuk 11-20 juz, 3 juz/hari untuk 21-30 juz; sertakan random start pada halaman lemah; bila ada titik rawan, sarankan mengulang dari awal halaman tempat lupa.",
+        "Kualitas sesi dari aplikasi: Hijau (<=2 salah), Kuning (3-5), Merah (>5).",
+        "Bila tempoBaca.menitPerHalaman jauh lebih cepat dari patokan, ingatkan lembut agar tetap tartil dan bersuara; bila wajar, jangan dibahas.",
         "motivasi = 1-2 kalimat tulus, tidak berlebihan dan tidak menggurui; boleh menyinggung istiqamah/mudawamah."
-      ].join(" ");
+      ];
+
+      const rulesMutqin = [
+        "PILAR: MUTQIN = Tahap 4, masa PEMELIHARAAN hafalan juz yang sudah Mutqin. Ini BUKAN masa Pengulangan 7 Hari.",
+        "DILARANG membahas: putaran x/7, hari ke-x dari 7, keputusan warna, tambah 3/4 hari, atau 10/14 hari. Aturan itu hanya untuk Ulang 7 Hari. Kualitas sesi di sini hanya gambaran kelancaran sesi, bukan keputusan dan bukan penurunan status.",
+        "resume = 2-3 kalimat: apa yang dibaca (juz, halaman), jumlah salah & intip, titik yang tercatat (sebut lokasi surah:ayat bila ada), dan posisi pemeliharaan: total juz Mutqin (panduanSesi.totalJuzMutqin) dan jatah minimal murajaah per hari (panduanSesi.jatahMutqinPerHari). Bila cicilan.isPartial=true sebutkan juz terbaca x dari y halaman dan lanjutkan di hari yang sama (toleransi aplikasi paling lambat besok).",
+        "saran = 2-3 poin pendek bernomor, dipisah baris baru, hanya dari aturan Mutqin: (a) murajaah juz Mutqin berurutan, minimal jatahMutqinPerHari juz per hari (1-10 juz: 1/hari, 11-20: 2/hari, 21-30: 3/hari), contoh 3 juz Mutqin (28-30): hari 1 juz 28, hari 2 juz 29, hari 3 juz 30, lalu kembali ke juz 28; (b) bila ada titik rawan/lupa, ulangi dari awal halaman tempat lupa (atau mundur beberapa ayat), beri latihan tambahan pada halaman itu, baca terjemah dan tadabur, tanpa menghentikan rotasi harian; lakukan random start pada beberapa titik; (c) murajaah Mutqin boleh dicatat bila dibaca saat tahajud/shalat sunnah, menunggu, atau perjalanan, dengan tetap menjaga adab terhadap Al-Qur'an (tidak di kamar mandi/tempat kotor); juz yang belum tuntas boleh diteruskan di waktu lain pada hari yang sama.",
+        "Status Mutqin tetap perlu dipelihara: sebut bahwa ragu/lupa itu wajar dan solusinya konsisten murajaah berurutan, bukan merasa sia-sia."
+      ];
+
+      const rulesUlang = [
+        "PILAR: ULANG 7 HARI = Tahap 3, masa penguatan juz yang baru TUNTAS dengan EVALUASI WARNA. Belum Mutqin.",
+        "resume = 2-3 kalimat: apa yang dibaca (juz, halaman), jumlah salah & intip, titik yang tercatat (sebut lokasi surah:ayat bila ada), dan posisi progres: putaran x/7 dan hari ke-x dari 7 (dari juzCycle.roundCount dan juzCycle.daySpan); bila cicilan.isPartial=true sebutkan juz baru terbaca x dari y halaman dan masih bisa dilanjutkan paling lambat besok. Sebut warna sesi ini sebagai indikasi.",
+        "saran = 2-4 poin pendek bernomor, dipisah baris baru, hanya dari aturan Ulang 7 Hari: (a) fokus hari ini sesuai panduanSesi.fokusHariIni; standar minimal murajaah 1 juz penuh setiap hari (lebih dari 1 kali lebih utama); (b) bila ada titik ragu/lupa: mundur beberapa ayat atau lebih utama mulai dari awal halaman tempat lupa, perkuat halaman lemah (ulang-ulang, baca terjemah, tadabur) sambil tetap menjaga murajaah 1 juz penuh, dan lakukan random start; (c) bila putaran sudah 7 atau hari sudah 7: keputusan pada hari ke-7 menurut warna: Hijau = Mutqin dan boleh ziyadah juz baru; Kuning = tambah 3 hari (total 10 hari); Merah = tambah 3 hari lalu bila belum stabil tambah 4 hari (total 14 hari); setelah 14 hari lanjut sampai Hijau. Putaran 7 yang selesai sebelum hari ke-7 tetap menunggu hari ke-7. Sebelum hari ke-7 jangan memberi keputusan akhir, cukup indikasi warna; (d) ingatkan: jangan ziyadah juz baru sebelum juz yang diproses lulus Hijau/Mutqin.",
+        "Boleh menyebut Self-Test (tutup mushaf, baca 1 juz, tandai ragu tanpa buru-buru membuka mushaf, cek setelahnya) bila relevan."
+      ];
+
+      const sysSum = rulesCommon.concat(isMutqinPillar ? rulesMutqin : rulesUlang).join(" ");
       const usrSum = JSON.stringify({
         pilar: body.pillar,
         juz: body.juz,
@@ -163,9 +198,12 @@ export default async function handler(req, res) {
         kualitasSesi: body.quality,
         putaranJuzTuntasSesiIni: !!body.roundCompleted,
         jumlahJuzMutqin: body.mutqinJuzCount,
-        siklusJuz: body.juzCycle || null,
+        siklusJuz: isMutqinPillar ? null : (body.juzCycle || null),
         cicilan: body.cicilan || null,
         titikCatatan: body.mistakes || [],
+        panduanSesi: isMutqinPillar
+          ? { totalJuzMutqin: nMutqin, jatahMutqinPerHari: jatahMutqin, tempoBaca }
+          : { hariKe, fokusHariIni: fokusHari, tempoBaca },
       });
       const rawSum =
         (await callGemini(usrSum, sysSum, { json: true })) ||
