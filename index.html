@@ -1921,8 +1921,8 @@
       const st = document.getElementById('stt-status'), items = sessionMistakeItems.filter(m => !m.logId).map(m => ({ ...m })), dur = lastSessionDurationSec;
       const res = await commitMurajaahToCloud(true);
       if (st) st.textContent = res ? 'Tersimpan otomatis ke Cloud' : 'Mic OFF';
-      // popup ringkasan AI: hanya stop manual, Mutqin / Ulang 7 Hari, minimal 1 halaman
-      if (res && reason === 'stop' && isReviewPillar(res.pillar) && res.portion >= 1) requestSessionAiSummary(res, items, dur);
+      // popup ringkasan AI: hanya stop manual, Mutqin / Ulang 7 Hari, minimal 1/2 halaman
+      if (res && reason === 'stop' && isReviewPillar(res.pillar) && res.portion >= 0.5) requestSessionAiSummary(res, items, dur);
     }
 
     /* ===== Konfirmasi catatan sebelum dikirim ke cloud (centang = disimpan) ===== */
