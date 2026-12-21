@@ -510,13 +510,6 @@
               <button onclick="setStatsPeriod('lifetime')" id="btn-period-lifetime" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800">Seumur Hidup</button>
             </div>
           </div>
-          <div class="bg-emerald-50/70 border border-emerald-200 p-3.5 rounded-2xl space-y-2 text-center">
-            <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-900">✨ Estimasi Kebaikan</p>
-            <div class="flex justify-center gap-1 text-[10px] font-bold"><button type="button" data-kb="day" onclick="setKebaikanPeriod('day')" class="kb-btn px-2 py-1 rounded-lg">Hari</button><button type="button" data-kb="week" onclick="setKebaikanPeriod('week')" class="kb-btn px-2 py-1 rounded-lg">Pekan</button><button type="button" data-kb="month" onclick="setKebaikanPeriod('month')" class="kb-btn px-2 py-1 rounded-lg">Bulan</button><button type="button" data-kb="year" onclick="setKebaikanPeriod('year')" class="kb-btn px-2 py-1 rounded-lg">Tahun</button><button type="button" data-kb="all" onclick="setKebaikanPeriod('all')" class="kb-btn px-2 py-1 rounded-lg">Semua</button></div>
-            <p id="kb-total" class="text-2xl font-black text-emerald-700">0</p>
-            <p id="kb-letters" class="text-[10px] text-slate-600 font-semibold">± 0 huruf × 10</p>
-            <p class="text-[9px] text-slate-400 italic">Perkiraan berdasarkan hadits: 1 huruf = 1 kebaikan yang dilipatkan 10 (HR. Tirmidzi). Balasan sebenarnya di sisi Allah.</p>
-          </div>
           <div class="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-teal-500/10 p-3.5 rounded-2xl border border-amber-500/20 space-y-2">
             <div class="flex items-center justify-between"><span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5"><span>🔥</span> KONSISTENSI STREAK MUDAWAMAH</span><span class="text-[9px] bg-white text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-200">Disiplin Harian</span></div>
             <div class="grid grid-cols-3 gap-2 text-center pt-1">
@@ -535,6 +528,13 @@
           <div class="pt-2 border-t border-slate-100 flex gap-2">
             <button onclick="exportCSV()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-xs py-2.5 rounded-xl font-bold border border-slate-200 text-slate-700">Unduh CSV</button>
             <button onclick="exportPDF()" class="flex-1 bg-teal-600 hover:bg-teal-700 text-xs py-2.5 rounded-xl font-bold text-white shadow-md shadow-teal-600/20">Cetak Rapor PDF</button>
+          </div>
+          <div class="bg-emerald-50/70 border border-emerald-200 p-3.5 rounded-2xl space-y-2 text-center">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-900">✨ Estimasi Kebaikan</p>
+            <div class="flex justify-center gap-1 text-[10px] font-bold"><button type="button" data-kb="day" onclick="setKebaikanPeriod('day')" class="kb-btn px-2 py-1 rounded-lg">Hari</button><button type="button" data-kb="week" onclick="setKebaikanPeriod('week')" class="kb-btn px-2 py-1 rounded-lg">Pekan</button><button type="button" data-kb="month" onclick="setKebaikanPeriod('month')" class="kb-btn px-2 py-1 rounded-lg">Bulan</button><button type="button" data-kb="year" onclick="setKebaikanPeriod('year')" class="kb-btn px-2 py-1 rounded-lg">Tahun</button><button type="button" data-kb="all" onclick="setKebaikanPeriod('all')" class="kb-btn px-2 py-1 rounded-lg">Semua</button></div>
+            <p id="kb-total" class="text-2xl font-black text-emerald-700">0</p>
+            <p id="kb-letters" class="text-[10px] text-slate-600 font-semibold">± 0 huruf × 10</p>
+            <p class="text-[9px] text-slate-400 italic">Perkiraan berdasarkan hadits: 1 huruf = 1 kebaikan yang dilipatkan 10 (HR. Tirmidzi). Balasan sebenarnya di sisi Allah.</p>
           </div>
         </section>
 
