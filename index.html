@@ -934,7 +934,7 @@
        Sumbernya sama dengan daftar "Juz Mutqin" di tab Mutqin (log pilar Mutqin + juz yang lolos 7× Hijau). */
     let mutqinLocked = false;
     function getMutqinAchievedJuz() {
-      const set = new Set(Array.from(getMutqinReplay().completing).map(l => Number(l.juz)));   // [FIX] juz tercatat hanya jika sudah 1 juz penuh
+      const set = new Set((userLogs || []).filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin')).map(l => Number(l.juz)));   // seperti file awal: daftar juz Mutqin tidak berubah
       JUZ_RANGES.forEach(r => { if (evaluateJuzMutqinStatus(r.juz, (userLogs || []).filter(l => Number(l.juz) === r.juz)).isMutqin) set.add(r.juz); });
       return Array.from(set).sort((x, y) => x - y);
     }
@@ -1276,40 +1276,31 @@
     }
 
     function renderMutqinMilestones() {
-      const validMutqinLogs = userLogs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin') && isValidMutqinLog(l));   // [FIX] hanya setor 1 juz penuh
-      document.getElementById('mutqin-cumulative-rounds').textContent = `${validMutqinLogs.length}x Setor`;
+      const validMutqinLogs = userLogs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));   // daftar juz: semua log Mutqin (seperti file awal)
+      document.getElementById('mutqin-cumulative-rounds').textContent = `${validMutqinLogs.filter(isValidMutqinLog).length}x Setor`;   // [FIX] Setor = 1 juz penuh
       const juzStats = {};
       validMutqinLogs.forEach(l => {
         const juz = Number(l.juz), time = new Date(l.created_at).getTime();
-        if (!juzStats[juz]) juzStats[juz] = { juz, firstTime: time, latestLog: l, count: 0 };
-        juzStats[juz].count++;
+        if (!juzStats[juz]) juzStats[juz] = { juz, firstTime: time, latestLog: l, count: 0, sah: 0 };
+        juzStats[juz].count++; if (isValidMutqinLog(l)) juzStats[juz].sah++;
         if (time < juzStats[juz].firstTime) juzStats[juz].firstTime = time;
         if (time >= new Date(juzStats[juz].latestLog.created_at).getTime()) juzStats[juz].latestLog = l;
       });
-      const juzItems = Object.values(juzStats).sort((a, b) => a.firstTime - b.firstTime).map(st => ({ ...evaluateJuzMutqinStatus(st.juz, validMutqinLogs.filter(l => Number(l.juz) === st.juz)), cloudCount: st.count, latestLog: st.latestLog, firstTime: st.firstTime }));
+      const juzItems = Object.values(juzStats).sort((a, b) => a.firstTime - b.firstTime).map(st => ({ ...evaluateJuzMutqinStatus(st.juz, validMutqinLogs.filter(l => Number(l.juz) === st.juz)), cloudCount: st.count, sahCount: st.sah, latestLog: st.latestLog, firstTime: st.firstTime }));
       document.getElementById('mutqin-summary-badge').textContent = `${juzItems.length} / 30 Juz`;
       document.getElementById('mutqin-total-count').textContent = `${juzItems.length} Juz`;
       const listContainer = document.getElementById('mutqin-milestone-list'); listContainer.innerHTML = '';
-      if (!juzItems.length) { listContainer.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-5">Belum ada Juz yang disahkan lewat pilar Mutqin (setor dihitung bila 1 juz penuh).</p>'; appendMutqinPartialCards(listContainer); document.getElementById('mutqin-avg-gap').textContent = '- Hari'; return; }
+      if (!juzItems.length) { listContainer.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-5">Belum ada Juz yang disahkan lewat pilar Mutqin.</p>'; document.getElementById('mutqin-avg-gap').textContent = '- Hari'; return; }
       juzItems.forEach(item => {
-        const statusBadge = item.isMutqin ? `<span class="text-[9px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">👑 Mutqin 7×</span>` : `<span class="text-[9px] bg-teal-50 text-teal-800 font-bold px-2 py-0.5 rounded-full border border-teal-200">☁️ ${item.cloudCount}× Setor</span>`;
+        const statusBadge = item.isMutqin ? `<span class="text-[9px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">👑 Mutqin 7×</span>` : `<span class="text-[9px] bg-teal-50 text-teal-800 font-bold px-2 py-0.5 rounded-full border border-teal-200">☁️ ${item.sahCount}× Setor${item.cloudCount - item.sahCount > 0 ? ` • ${item.cloudCount - item.sahCount} cicilan` : ''}</span>`;
         const mCount = item.latestLog?.mistakes_count || 0;
         const evalHTML = item.isMutqin ? `<div class="mt-2 bg-emerald-50/90 border border-emerald-200 p-2 rounded-xl text-[10px] text-emerald-800 font-bold">🟢 ${item.statusLabel}</div>` : `<div class="mt-2 bg-amber-50/80 border border-amber-200 p-2 rounded-xl text-[10px] text-amber-900 space-y-1"><div class="font-bold">⚠️ Tercatat di Tracker (${item.cloudCount}× Cloud) • Siklus 7×: ${item.localRoundCount}/7</div><div>Kualitas terakhir: <b>${item.latestLog?.quality || '-'}</b> (${mCount} titik rawan)</div></div>`;
         const dateStr = new Date(item.firstTime).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
         const card = document.createElement('div'); card.className = 'bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1.5';
-        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded-full border border-amber-200">🔄 ${item.cloudCount}× Cloud</span></div><p class="text-[10px] text-slate-400">Disahkan: ${dateStr}</p></div></div><div>${statusBadge}</div></div>${evalHTML}`;
+        card.innerHTML = `<div class="flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center font-black text-amber-700">${item.juz}</div><div><div class="font-bold text-slate-800">Juz ${item.juz} <span class="text-[9px] bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded-full border border-amber-200">🔄 ${item.cloudCount}× Cloud</span></div><p class="text-[10px] text-slate-400">Disahkan: ${dateStr}</p></div></div><div>${statusBadge}</div></div>${evalHTML}${(getMutqinReplay().perJuz[item.juz]?.partialPages || 0) > 0 ? `<p class="text-[10px] text-slate-500 mt-1">Cicilan berjalan: ${getMutqinReplay().perJuz[item.juz].partialPages}/${getMutqinReplay().perJuz[item.juz].totalPages} hal (belum dihitung Setor sampai 1 juz penuh)</p>` : ''}`;
         listContainer.appendChild(card);
       });
-      appendMutqinPartialCards(listContainer);
       document.getElementById('mutqin-avg-gap').textContent = `${juzItems.length} Juz Sah`;
-    }
-    function appendMutqinPartialCards(container) {   // [FIX] cicilan yang belum 1 juz penuh: terlihat, tapi belum dihitung
-      const per = getMutqinReplay().perJuz;
-      Object.keys(per).map(Number).filter(j => per[j].partialPages > 0).sort((a, b) => a - b).forEach(j => {
-        const it = per[j], card = document.createElement('div'); card.className = 'bg-slate-50 p-3 rounded-2xl border border-dashed border-slate-300 text-xs';
-        card.innerHTML = `<div class="flex justify-between items-center"><div class="font-bold text-slate-700">Juz ${j} <span class="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">cicilan berjalan</span></div><span class="font-bold text-amber-700">${it.partialPages}/${it.totalPages} hal</span></div><p class="text-[10px] text-slate-500 mt-1">Belum dihitung Setor Mutqin — selesaikan ${it.totalPages} halaman (1 juz penuh) dalam toleransi 1 hari.</p>`;
-        container.appendChild(card);
-      });
     }
 
     function setStatsPeriod(period) {
@@ -1429,7 +1420,7 @@
 
     function getAdminLeaderboardData() {
       return allUsersData.filter(u => u.is_active).map(u => {
-        const logs = allGlobalLogs.filter(l => l.user_id === u.id), ms = new Set(Array.from(replayMutqinLogs(logs).completing).map(l => l.juz));   // [FIX] hanya juz yang tuntas 1 juz penuh
+        const logs = allGlobalLogs.filter(l => l.user_id === u.id), ms = new Set(logs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin')).map(l => l.juz));
         return { name: u.full_name, email: u.email, mutqinJuz: ms.size, mutqinPages: ms.size * 20, ziyadahCount: logs.filter(l => l.pillar === 'Ziyadah').length, ulang7Count: logs.filter(l => l.pillar === 'Ulang 7 Hari').length, totalSetoran: logs.length };
       });
     }
