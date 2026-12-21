@@ -672,6 +672,7 @@
             <button onclick="switchTab('tab-mutqin', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Mutqin</span><span class="block text-[10px] text-slate-400 font-normal">Milestone juz mutqin</span></span><span class="text-slate-300">›</span></button>
             <button onclick="switchTab('tab-stats', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Rekap</span><span class="block text-[10px] text-slate-400 font-normal">Statistik &amp; riwayat setoran</span></span><span class="text-slate-300">›</span></button>
             <button id="nav-btn-admin" onclick="switchTab('tab-admin', this); closeMenu()" class="nav-btn text-slate-400 font-medium hidden flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Admin</span><span class="block text-[10px] text-slate-400 font-normal">Pengaturan &amp; data santri</span></span><span class="text-slate-300">›</span></button>
+<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1 pt-2">Panduan</p><button type="button" onclick="openGuide('app')" class="block w-full text-left bg-white border border-slate-100 shadow-sm rounded-2xl px-3.5 py-3"><span class="block font-bold text-teal-600">📘 Cara Pakai Aplikasi</span><span class="block text-[11px] text-slate-400">Langkah penggunaan fitur</span></button><button type="button" onclick="openGuide('metode')" class="block w-full text-left bg-white border border-slate-100 shadow-sm rounded-2xl px-3.5 py-3"><span class="block font-bold text-teal-600">🌱 Metode Mudawamah</span><span class="block text-[11px] text-slate-400">15 slide tahapan tahfizh</span></button>
           </div>
         </div>
       </div>
@@ -2252,6 +2253,7 @@
     }
     // Tombol Back HP: menu terbuka -> tutup; di tab selain Muraja'ah -> ke laman menu
     window.addEventListener('popstate', () => {
+      const guide = document.getElementById('guide'); if (guide && !guide.hidden) { guide.hidden = true; return; }
       const menu = document.getElementById('menu-page'); if (!menu) return;
       if (!menu.classList.contains('hidden')) { closeMenu(); return; }
       const mj = document.getElementById('tab-murajaah');
@@ -2774,6 +2776,211 @@
     } catch (e) { showToast('Gagal simpan: ' + (e?.message || e), true); }
     finally { btn.disabled = false; btn.textContent = '💾 Simpan Setoran Manual'; }
   }
+</script>
+<style>
+#guide{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;z-index:60;background:#fff;color:#1e293b;overflow-y:auto}
+#guide header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#14493f;color:#fff;font-weight:700}
+#guide article{padding:16px;font-size:14px;line-height:1.6}
+#guide h1,#guide h2,#guide h3{font-weight:800;color:#1e6e63;margin:18px 0 8px}
+#guide p{margin:8px 0}#guide ul{list-style:disc;padding-left:20px}#guide ol{list-style:decimal;padding-left:20px}
+#guide table{width:100%;border-collapse:collapse;font-size:12px}#guide td,#guide th{border:1px solid #cbd5e1;padding:6px;vertical-align:top}
+#guide img{width:100%;margin-bottom:8px;border:1px solid #e2e8f0;border-radius:8px}
+html[data-theme="dark"] #guide{background:#0b1715;color:#e2e8f0}html[data-theme="dark"] #guide :is(h1,h2,h3){color:#6fd0bf}
+</style>
+<div id="guide" hidden><header><span id="guide-title"></span><button type="button" onclick="history.back()" aria-label="Tutup panduan">✕</button></header>
+<article id="guide-app" hidden><table>
+
+<thead>
+<tr class="header">
+<th><p><strong>PANDUAN PENGGUNA • VERSI SANTRI</strong></p>
+<p><strong>Quran Digital Mudawamah</strong></p>
+<p>Panduan Lengkap Penggunaan Standar Mushaf Madinah 604 halaman,
+Setoran Suara, Sistem Pilar &amp; Rekapitulasi Hafalan</p></th>
+</tr>
+</thead>
+<tbody>
+</tbody>
+</table>
+<p><strong>1. Gambaran Umum Aplikasi</strong></p>
+<p>Quran Digital Mudawamah adalah aplikasi pendamping hafalan dan
+muraja'ah Al-Qur'an 604 halaman (mushaf MADINAH/Utsmani) yang dirancang
+nyaman untuk layar HP. Seluruh aktivitas hafalan Anda dibagi ke dalam 3
+pilar utama:</p>
+<ul>
+<li><p><strong>Ziyadah —</strong> Untuk menambah hafalan baru, hingga
+tuntas 1 juz</p></li>
+<li><p><strong>Ulang 7 Hari —</strong> Untuk mengulang hafalan baru
+sejumlah 1 juz agar matang sebelum masuk tahap Mutqin.</p></li>
+<li><p><strong>Mutqin —</strong> Khusus untuk muraja'ah juz yang sudah
+sah lancar dalam minimal 7x pengulangan dalam 7 hari.</p></li>
+</ul>
+<p><strong>2. Cara Masuk (Login) &amp; Pengaturan Tampilan</strong></p>
+<blockquote>
+<p><strong>1. Gunakan Browser yang Didukung:</strong> Buka aplikasi
+melalui Google Chrome atau Microsoft Edge agar fitur mikrofon dapat
+berjalan dengan baik.</p>
+<p><strong>2. Masukkan Nomor HP / WhatsApp:</strong> Ketik nomor HP yang
+sudah terdaftar. Anda bebas mengetik awalan 08, 628, atau +628 karena
+sistem akan menyeragamkannya secara otomatis.</p>
+<p><strong>3. Masuk ke Aplikasi:</strong> Ketuk tombol Masuk dengan
+Nomor HP. Jika nomor belum aktif atau Anda berganti nomor, silakan
+hubungi pengelola/admin.</p>
+<p><strong>4. Mode Siang / Malam:</strong> Gunakan tombol ikon
+bulan/matahari di pojok kanan atas untuk menyesuaikan kenyamanan mata
+saat membaca mushaf.</p>
+</blockquote>
+<p><strong>3. Cara Menggunakan Halaman Muraja'ah (Layar
+Utama)</strong></p>
+<p>Tampilan utama menyerupai mushaf cetak dengan ukuran huruf yang
+otomatis menyesuaikan lebar layar HP agar baris ayat tidak
+terpotong.</p>
+<p><strong>A. Navigasi Mushaf &amp; Pilar</strong></p>
+<ul>
+<li><p><strong>Menu (ikon ☰):</strong> Membuka halaman menu berisi
+profil Anda, ringkasan setoran hari ini, Mutiara Hadits Tahfizh,
+Info/Pengumuman (ditandai titik merah jika ada pesan baru), serta
+pintasan ke halaman Muraja'ah, Mutqin, dan Rekap.</p></li>
+<li><p><strong>Pilih Surah &amp; Geser Halaman:</strong> Gunakan
+dropdown surah di bagian atas untuk berpindah cepat, atau geser layar
+mushaf ke kanan untuk halaman berikutnya dan geser ke kiri untuk halaman
+sebelumnya.</p></li>
+<li><p><strong>Ikon Mata :</strong> Mengaktifkan mode sembunyikan ayat.
+Seluruh teks Al-Qur'an akan disembunyikan dan baru terbuka satu per satu
+saat Anda melafalkannya dengan benar lewat mikrofon.</p></li>
+<li><p><strong>Pilih Pilar:</strong> Ketuk tombol Ziyadah, Ulang 7 Hari,
+atau Mutqin di bagian atas sebelum memulai sesi.</p></li>
+</ul>
+<p><strong>B. Tombol Kontrol Saat Setoran</strong></p>
+<ul>
+<li><p><strong>Mic / Stop:</strong> Memulai atau menghentikan setoran
+suara. Selama mikrofon aktif, layar HP dijaga agar tidak mati otomatis.
+Saat bacaan selesai di akhir halaman, aplikasi otomatis berpindah ke
+halaman berikutnya.</p></li>
+<li><p><strong>Intip:</strong> Menampilkan sementara 1 kata target
+selama ±2,5 detik. Setiap klik dihitung sebagai bantuan/salah.</p></li>
+<li><p><strong>Buka:</strong> Membuka permanen 1 kata target saat Anda
+lupa (aktif di mode sembunyi) dan dihitung sebagai salah per
+klik.</p></li>
+<li><p><strong>Ulangi:</strong> Mengulang halaman dari awal. Di pilar
+Ulang 7 Hari dan Mutqin, ini dicatat sebagai pengulangan halaman tetapi
+tidak dihitung sebagai kesalahan.</p></li>
+</ul>
+<p><strong>C. Pengaturan Sensitivitas Deteksi &amp; Mic (Di Bawah
+Mushaf)</strong></p>
+<p>Saat memilih pilar Ulang 7 Hari atau Mutqin, gulir ke bawah bingkai
+mushaf untuk menyesuaikan pengaturan sesi:</p>
+<ul>
+<li><p><strong>Batas diam (default 8 detik):</strong> Jika Anda berhenti
+bersuara melewati batas ini, sistem otomatis mencatat kesalahan
+Mandeg.</p></li>
+<li><p><strong>Tidak maju (default 20 detik):</strong> Jika Anda terus
+membaca namun kursor ayat tidak maju selama durasi ini, sistem otomatis
+mencatat kesalahan Tidak maju.</p></li>
+<li><p><strong>Bip saat salah:</strong> Mengaktifkan bunyi peringatan
+singkat saat bacaan meleset atau mandeg. Volume smartphone mode aktif
+bukan silent.</p></li>
+<li><p><strong>Mic non-stop:</strong> Mengatur mode mendengarkan
+terus-menerus di browser (secara default mati di Android Chrome untuk
+mencegah teks suara ganda).</p></li>
+</ul>
+<table>
+
+<thead>
+<tr class="header">
+<th><strong>Tips Saat Membaca<br />
+</strong>Mengulang ayat yang baru saja dibaca (mundur lisan maksimal 4
+ayat / 120 kata ke belakang) TIDAK dihitung salah dan otomatis mereset
+pewaktu mandeg.</th>
+</tr>
+</thead>
+<tbody>
+</tbody>
+</table>
+<p><strong>4. Aturan Cicilan Juz, Syarat Mutqin &amp; Kualitas
+Setoran</strong></p>
+<table>
+
+<thead>
+<tr class="header">
+<th><strong>Aspek</strong></th>
+<th><strong>Aturan di Aplikasi</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Toleransi Cicilan Juz</strong></td>
+<td>Pada pilar <strong>Ulang 7 Hari</strong> dan
+<strong>Mutqin</strong>, 1 putaran juz penuh (<u>+</u>20 halaman boleh
+dicicil dengan toleransi lintas hari maksimal 1 hari. Jika jeda melebihi
+1 hari, cicilan otomatis di-reset, harus mengulang kembali dari
+awal.</td>
+</tr>
+<tr class="even">
+<td><strong>Syarat Sah Juz Mutqin</strong></td>
+<td>Sebuah juz baru sah masuk ke daftar Juz <strong>Mutqin</strong>
+(kunci gembok terbuka) apabila sudah menyelesaikan minimal 7× putaran
+dalam ≥ 7 hari, dan putaran terakhir berstatus Hijau (lancar)</td>
+</tr>
+<tr class="odd">
+<td><strong>Skala Kualitas</strong></td>
+<td>Hijau (Lancar): ≤ 2 salah • Kuning (Ragu): 3–5 salah • Merah
+(Rapuh): &gt; 5 salah.</td>
+</tr>
+<tr class="even">
+<td><strong>Setor Manual Mutqin</strong></td>
+<td>Khusus muraja'ah di luar aplikasi (misalnya saat menyetir atau
+beraktivitas lain). Hanya dapat diinput untuk hari ini dan kemarin pada
+juz yang sudah <strong>Mutqin</strong>, serta baru dihitung Setor Mutqin
+SAH apabila tuntas 1 juz penuh.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>5. Fitur Pendamping Cerdas</strong></p>
+<ul>
+<li><p><strong>Konfirmasi Catatan Sebelum Simpan:</strong> Saat menekan
+Stop pada sesi <strong>Ulang 7 Hari</strong> atau
+<strong>Mutqin</strong> yang memiliki catatan salah, akan muncul jendela
+konfirmasi. Hapus centang pada catatan yang menurut Anda sebenarnya
+benar (misalnya suara tidak tertangkap jelas oleh mic) agar tidak
+mengurangi penilaian kualitas Anda.</p></li>
+<li><p><strong>Pencari Ayat Mirip (Mutasyabihat):</strong> Ketuk tombol
+Cari Ayat Mirip dari Hafalan untuk membandingkan ayat yang sedang dibaca
+dengan seluruh hafalan Anda (Mutqin, Ulang 7 Hari, dan Ziyadah). Kata
+yang sama ditandai hijau, kata yang berbeda ditandai merah, lengkap
+dengan tombol Lihat lanjutannya dan opsi penjelasan AI.</p></li>
+<li><p><strong>Auto pop up Ayat Mirip:</strong> Jika terjadi kesalahan
+di sesi <strong>Ulang 7 Hari</strong> atau <strong>Mutqin</strong> pada
+ayat yang memiliki pasangan mirip di hafalan Anda, kartu pengingat kecil
+akan muncul sementara tanpa menghentikan mikrofon.</p></li>
+<li><p><strong>Ringkasan Sesi AI:</strong> Setelah menyelesaikan minimal
+½ halaman dan menekan Stop secara manual pada pilar Ulang 7 Hari atau
+Mutqin, AI menampilkan ringkasan berupa Resume, Saran, dan Motivasi.
+Ringkasan ini dapat dibuka kembali lewat tautan Lihat ringkasan sesi
+terakhir.</p></li>
+</ul>
+<p><strong>6. Halaman Mutqin &amp; Rekapitulasi Pribadi</strong></p>
+<ul>
+<li><p><strong>Tab Mutqin:</strong> Memantau total pencapaian Juz Mutqin
+(0/30 Juz), rata-rata jarak waktu antar juz, jumlah putaran, status
+cicilan berjalan, daftar Titik Rawan Terkini yang belum diputihkan, dan
+riwayat setoran 7 hari terakhir.</p></li>
+<li><p><strong>Konsistensi Streak Mudawamah (Tab Rekap):</strong>
+Menampilkan Streak Aktif, Streak Terlama, dan Rata-rata disiplin harian
+Anda.</p></li>
+<li><p><strong>Grafik &amp; Filter Periode (Tab Rekap):</strong> Melihat
+ringkasan capaian per Harian, Pekan, Bulan, Tahun, dan Seumur
+Hidup.</p></li>
+<li><p><strong>Estimasi Kebaikan (Tab Rekap):</strong> Menghitung
+perkiraan pahala berdasarkan jumlah huruf Arab yang terbaca dikalikan 10
+(± 532 huruf/halaman untuk data lama).</p></li>
+<li><p><strong>Ekspor Laporan (Tab Rekap):</strong> Unduh riwayat
+hafalan pribadi Anda dalam format CSV atau cetak langsung menjadi Rapor
+PDF.</p></li>
+</ul>
+</article>
+<article id="guide-metode" hidden><p>Putar HP ke posisi mendatar agar slide lebih besar.</p><img src="panduan/slide-01.jpg" alt="Slide 1" loading="lazy"><img src="panduan/slide-02.jpg" alt="Slide 2" loading="lazy"><img src="panduan/slide-03.jpg" alt="Slide 3" loading="lazy"><img src="panduan/slide-04.jpg" alt="Slide 4" loading="lazy"><img src="panduan/slide-05.jpg" alt="Slide 5" loading="lazy"><img src="panduan/slide-06.jpg" alt="Slide 6" loading="lazy"><img src="panduan/slide-07.jpg" alt="Slide 7" loading="lazy"><img src="panduan/slide-08.jpg" alt="Slide 8" loading="lazy"><img src="panduan/slide-09.jpg" alt="Slide 9" loading="lazy"><img src="panduan/slide-10.jpg" alt="Slide 10" loading="lazy"><img src="panduan/slide-11.jpg" alt="Slide 11" loading="lazy"><img src="panduan/slide-12.jpg" alt="Slide 12" loading="lazy"><img src="panduan/slide-13.jpg" alt="Slide 13" loading="lazy"><img src="panduan/slide-14.jpg" alt="Slide 14" loading="lazy"><img src="panduan/slide-15.jpg" alt="Slide 15" loading="lazy"></article></div>
+<script>
+function openGuide(k){const g=document.getElementById('guide');g.hidden=false;['app','metode'].forEach(x=>document.getElementById('guide-'+x).hidden=x!==k);document.getElementById('guide-title').textContent=k==='app'?'Cara Pakai Aplikasi':'Metode Mudawamah';g.scrollTop=0;history.pushState({guide:1},'');}
 </script>
 </body>
 </html>
