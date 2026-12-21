@@ -1,3 +1,6 @@
+// Batas waktu fungsi Vercel (detik). Gemini 2.5-flash + fallback Groq butuh lebih dari default 10 dtk.
+export const config = { maxDuration: 30 };
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -16,46 +19,112 @@ export default async function handler(req, res) {
     .filter(Boolean);
   const groqKey = (process.env.GROQ_API_KEY || "").trim();
 
-  async function callGroq(prompt, systemPrompt) {
-    if (!groqKey) return null;
-    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${groqKey}`,
-      },
-      body: JSON.stringify({
+  // ---- Diagnosis & batas waktu total (agar tidak kena timeout Vercel tanpa jawaban) ----
+  const errors = []; // alasan kegagalan (tanpa API key) -> dikirim ke klien & log Vercel
+  const startedAt = Date.now();
+  const BUDGET_MS = 25000;
+  const remaining = () => BUDGET_MS - (Date.now() - startedAt);
+
+  async function fetchWithTimeout(url, options, ms) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), Math.max(1000, Math.min(ms, remaining())));
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  async function callGroq(prompt, systemPrompt, opts = {}) {
+    if (!groqKey) {
+      errors.push("Groq: GROQ_API_KEY belum diisi di Vercel");
+      return null;
+    }
+    if (remaining() < 2000) {
+      errors.push("Groq: waktu habis sebelum dipanggil");
+      return null;
+    }
+    try {
+      const payload = {
         model: "llama-3.3-70b-versatile",
         temperature: 0.2,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: prompt },
         ],
-      }),
-    });
-    if (!r.ok) return null;
-    const j = await r.json();
-    return j?.choices?.[0]?.message?.content || null;
+      };
+      if (opts.json) payload.response_format = { type: "json_object" };
+      const r = await fetchWithTimeout(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify(payload),
+        },
+        12000
+      );
+      if (!r.ok) {
+        const t = await r.text().catch(() => "");
+        errors.push(`Groq HTTP ${r.status}: ${t.slice(0, 160)}`);
+        return null;
+      }
+      const j = await r.json();
+      const text = j?.choices?.[0]?.message?.content || null;
+      if (!text) errors.push("Groq: jawaban kosong");
+      return text;
+    } catch (e) {
+      errors.push(`Groq: ${e?.name === "AbortError" ? "timeout" : String(e?.message || e)}`);
+      return null;
+    }
   }
 
-  async function callGemini(prompt, systemPrompt) {
-    for (const key of geminiKeys) {
+  async function callGemini(prompt, systemPrompt, opts = {}) {
+    if (!geminiKeys.length) {
+      errors.push("Gemini: GEMINI_API_KEY / GEMINI_API_KEYS belum diisi di Vercel");
+      return null;
+    }
+    for (let i = 0; i < geminiKeys.length; i++) {
+      if (remaining() < 2000) {
+        errors.push("Gemini: waktu habis sebelum semua key dicoba");
+        return null;
+      }
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
-        const r = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.2 },
-          }),
-        });
-        if (!r.ok) continue;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKeys[i])}`;
+        const generationConfig = {
+          temperature: 0.2,
+          // Matikan "thinking" agar respons cepat (ringkasan tidak butuh penalaran panjang).
+          thinkingConfig: { thinkingBudget: 0 },
+        };
+        if (opts.json) generationConfig.responseMimeType = "application/json";
+        const r = await fetchWithTimeout(
+          url,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig,
+            }),
+          },
+          12000
+        );
+        if (!r.ok) {
+          const t = await r.text().catch(() => "");
+          errors.push(`Gemini key#${i + 1} HTTP ${r.status}: ${t.slice(0, 160)}`);
+          continue;
+        }
         const j = await r.json();
-        const text = j?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+        const parts = j?.candidates?.[0]?.content?.parts || [];
+        const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
         if (text) return text;
-      } catch (_) {}
+        errors.push(`Gemini key#${i + 1}: jawaban kosong (${j?.candidates?.[0]?.finishReason || j?.promptFeedback?.blockReason || "?"})`);
+      } catch (e) {
+        errors.push(`Gemini key#${i + 1}: ${e?.name === "AbortError" ? "timeout" : String(e?.message || e)}`);
+      }
     }
     return null;
   }
@@ -98,8 +167,13 @@ export default async function handler(req, res) {
         cicilan: body.cicilan || null,
         titikCatatan: body.mistakes || [],
       });
-      const rawSum = (await callGemini(usrSum, sysSum)) || (await callGroq(usrSum, sysSum));
-      if (!rawSum) return res.status(503).json({ error: "AI tidak tersedia" });
+      const rawSum =
+        (await callGemini(usrSum, sysSum, { json: true })) ||
+        (await callGroq(usrSum, sysSum, { json: true }));
+      if (!rawSum) {
+        console.error("[tahfizh-ai] ringkasan gagal:", errors.join(" | "));
+        return res.status(503).json({ error: "AI tidak tersedia", detail: errors.join(" | ") });
+      }
       let cleanedSum = String(rawSum).replace(/```json|```/g, "").trim();
       const a = cleanedSum.indexOf("{"), b = cleanedSum.lastIndexOf("}");
       if (a >= 0 && b > a) cleanedSum = cleanedSum.slice(a, b + 1);
@@ -141,7 +215,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ note });
   } catch (e) {
-    return res.status(500).json({ error: String(e) });
+    console.error("[tahfizh-ai] error:", String(e), errors.join(" | "));
+    return res.status(500).json({ error: String(e), detail: errors.join(" | ") });
   }
 }
-
