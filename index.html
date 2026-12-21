@@ -2086,7 +2086,7 @@
         if (!sum.resume && !sum.saran && !sum.motivasi) throw new Error('kosong');
         try { localStorage.setItem(aiSumKey(), JSON.stringify(sum)); } catch (_) {}
         refreshAiLastLink(); openAiSummary(sum);
-      } catch (err) { console.warn('Ringkasan AI gagal:', err); showToast('Ringkasan AI belum tersedia: ' + String((err && err.message) || '').slice(0, 140), true); }
+      } catch (err) { console.warn('Ringkasan AI gagal:', err); showToast('Ringkasan AI belum tersedia: ' + String((err && err.message) || '').slice(0, 260), true); }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
