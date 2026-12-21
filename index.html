@@ -2079,14 +2079,14 @@
       showToast('Menyiapkan ringkasan sesi...');
       try {
         const r = await fetch(cfg.proxyEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        if (!r.ok) throw new Error('http ' + r.status);
+        if (!r.ok) { let d = ''; try { const ej = await r.json(); d = ej.detail || ej.error || ''; } catch (_) {} throw new Error('HTTP ' + r.status + (d ? ' - ' + d : '')); }
         const data = await r.json();
         const sum = { resume: aiText(data.resume), saran: aiText(data.saran), motivasi: aiText(data.motivasi), ts: Date.now(), juz, pillar: res.pillar, pStart: res.pStart, pEnd: res.pEnd };
         if (!sum.resume && !sum.saran && !sum.motivasi) { sum.resume = aiText(data.note); }
         if (!sum.resume && !sum.saran && !sum.motivasi) throw new Error('kosong');
         try { localStorage.setItem(aiSumKey(), JSON.stringify(sum)); } catch (_) {}
         refreshAiLastLink(); openAiSummary(sum);
-      } catch (_) { showToast('Ringkasan AI belum tersedia saat ini.', true); }
+      } catch (err) { console.warn('Ringkasan AI gagal:', err); showToast('Ringkasan AI belum tersedia: ' + String((err && err.message) || '').slice(0, 140), true); }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
