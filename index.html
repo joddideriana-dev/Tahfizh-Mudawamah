@@ -991,6 +991,7 @@
     let currentPage = 1, sessionPillar = 'Ziyadah', reverseKaraoke = false;
     let flatWords = [], cursorIdx = 0, revealed = new Set(), peeking = new Set();
     let sessionRepeat = 1, sessionMistakes = 0, sessionPeeks = 0;
+    let ziyadahCleanPages = new Set(), ziyadahDirtyPages = new Set(), passDirty = false, parkedCount = { mistakes: 0, peeks: 0, items: [] };
     let sessionStartPage = 1, sessionTotalRevealed = 0, sessionPagesCompleted = 0;
     let hasUnsavedProgress = false, lastSavedLogId = null, sessionMistakeItems = [];
     let autoAdvanceTimer = null, monitorClearTimer = null;
@@ -1207,7 +1208,7 @@
       const container = document.getElementById('recent-logs-list'), now = new Date(), sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0);
       const logs7 = userLogs.filter(l => new Date(l.created_at) >= sevenDaysAgo);
       container.innerHTML = logs7.length ? logs7.map(l => {
-        const badge = l.quality === 'Hijau' ? '<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🟢 Lancar</span>' : (l.quality === 'Kuning' ? '<span class="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🟡 Ragu</span>' : '<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🔴 Rapuh</span>');
+        const badge = l.pillar === 'Ziyadah' ? '<span class="text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full font-bold text-[10px]">📘 Hafalan baru</span>' : l.quality === 'Hijau' ? '<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🟢 Lancar</span>' : (l.quality === 'Kuning' ? '<span class="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🟡 Ragu</span>' : '<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full font-bold text-[10px]">🔴 Rapuh</span>');
         const dateStr = new Date(l.created_at).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
         return `<div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-100 flex justify-between items-center text-xs"><div><div class="font-bold text-slate-800">${l.pillar}${(l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin') && !isValidMutqinLog(l) ? ' <span class="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">cicilan</span>' : ''} • ${l.surah || ('Juz ' + l.juz)}</div><p class="text-[10px] text-slate-400">${dateStr} • ${l.notes || '-'}</p></div><div>${badge}</div></div>`;
       }).join('') : '<p class="text-xs text-slate-400 italic text-center py-4">Belum ada setoran 7 hari terakhir.</p>';
@@ -1282,7 +1283,7 @@
 
     function calculateCleanZiyadahPages(logs) {
       const s = new Set();
-      logs.filter(l => l.pillar === 'Ziyadah').forEach(l => { const ps = l.page_start || l.page || 1, pe = l.page_end || ps; for (let p = ps; p <= pe; p++) s.add(p); });
+      logs.filter(l => l.pillar === 'Ziyadah').forEach(l => { const ps = l.page_start || l.page || 1, pe = l.page_end || ps, skip = (String(l.notes || '').match(/Tidak bersih hal: ([\d,]+)/)?.[1] || '').split(',').map(Number); for (let p = ps; p <= pe; p++) if (!skip.includes(p)) s.add(p); });   // log lama tanpa penanda tetap dihitung
       return Math.min(604, s.size);
     }
 
@@ -1429,6 +1430,10 @@
     function syncSurahDropdown(pageNum) { let activeStart = 1; for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; } document.getElementById('surah-select').value = String(activeStart); }
 
     function setSessionPillar(p) {
+      if ((sessionPillar === 'Ziyadah') !== (p === 'Ziyadah')) {
+        const active = { mistakes: sessionMistakes, peeks: sessionPeeks, items: sessionMistakeItems };
+        ({ mistakes: sessionMistakes, peeks: sessionPeeks, items: sessionMistakeItems } = parkedCount); parkedCount = active; updateSessionMetrics();
+      }
       sessionPillar = p; stallReset(); updateMutqinLock(); { const _md = document.getElementById('btn-manual-deposit'); if (_md) _md.classList.toggle('hidden', p !== 'Mutqin'); }
       document.querySelectorAll('.spillar-btn').forEach(b => { b.className = b.dataset.spillar === p ? 'spillar-btn py-1.5 rounded-xl bg-teal-600 text-white' : 'spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600'; });
       const panel = document.getElementById('pillar-notes-panel'), label = document.getElementById('pillar-notes-label'), eligBanner = document.getElementById('mutqin-eligibility-banner');
@@ -1562,9 +1567,9 @@
         try { const res = await fetch(`${DATA_DIR}page-${pad3(p)}.json`, { cache: 'no-store' }); if (!res.ok) throw new Error('404'); pageCache[p] = await res.json(); }
         catch { linesEl.innerHTML = `<div class="text-center text-xs text-rose-700 py-6 font-sans" dir="ltr">Gagal memuat <b>${DATA_DIR}page-${pad3(p)}.json</b></div>`; return; }
       }
-      revealed.clear(); peeking.clear(); cursorIdx = 0; lastProgressTs = Date.now();
+      revealed.clear(); peeking.clear(); cursorIdx = 0; passDirty = false; lastProgressTs = Date.now();
       episodeCounted = false;
-      if (!preserveSession) { sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; }
+      if (!preserveSession) { sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); parkedCount.mistakes = 0; parkedCount.peeks = 0; }
       updateSessionMetrics(); renderPage(pageCache[p]);
       const nextP = p + 1;
       if (nextP <= 604 && !pageCache[nextP]) fetch(`${DATA_DIR}page-${pad3(nextP)}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) pageCache[nextP] = j; }).catch(() => {});
@@ -1714,7 +1719,7 @@
     function resetPage(inc = false) {
       if (inc && isReviewPillar(sessionPillar) && cursorIdx > 0 && cursorIdx < flatWords.length) { const { surah, ayah } = getCurrentSurahAndAyah(); sessionMistakeItems.push({ surah, ayah, type: 'Ulang dari awal halaman', soft: true, counted: false }); renderSessionMistakeList(); }   // dicatat, tidak dihitung salah
       episodeCounted = false;
-      if (inc) sessionRepeat++; revealed.clear(); peeking.clear(); cursorIdx = 0; lastProgressTs = Date.now(); updateSessionMetrics(); renderPage(pageCache[currentPage]); }
+      if (inc) sessionRepeat++; revealed.clear(); peeking.clear(); cursorIdx = 0; passDirty = false; lastProgressTs = Date.now(); updateSessionMetrics(); renderPage(pageCache[currentPage]); }
 
     const MUQATHAAH_ALIASES = { 'الم': ['الم', 'الف لام ميم', 'الف لام', 'لام ميم', 'الميم', 'الفلامميم'], 'المص': ['المص', 'الف لام ميم صاد', 'الف لام ميم ص', 'الميم صاد', 'الفلامميمصاد'], 'الر': ['الر', 'الف لام را', 'الف لام راء', 'لام را', 'الفلامرا'], 'المر': ['المر', 'الف لام ميم را', 'الف لام ميم راء', 'الفلامميمرا'], 'كهيعص': ['كهيعص', 'كاف ها يا عين صاد', 'كاف هاء يا عين صاد', 'عين صاد'], 'طه': ['طه', 'طا ها', 'طاها', 'طاء هاء'], 'طسم': ['طسم', 'طا سين ميم', 'طاسين ميم', 'طاسينميم', 'سين ميم'], 'طس': ['طس', 'طا سين', 'طاسين', 'طاء سين'], 'يس': ['يس', 'يا سين', 'ياسين', 'ياء سين'], 'ص': ['ص', 'صاد', 'صا'], 'حم': ['حم', 'حا ميم', 'حاميم', 'حاء ميم'], 'عسق': ['عسق', 'عين سين قاف', 'عينسينقاف'], 'ق': ['ق', 'قاف'], 'ن': ['ن', 'نون'] };
     const MUQATHAAH_LATIN_ALIASES = { 'الم': ['alif lam mim', 'alif', 'lam mim', 'ilm', 'alm', 'aliflaam'], 'المص': ['alif lam mim sad', 'alif lam mim shod', 'alms'], 'الر': ['alif lam ra', 'alif lam ro', 'alr'], 'المر': ['alif lam mim ra', 'alif lam mim ro', 'almr'], 'كهيعص': ['kaf ha ya ain sad', 'kaf ha ya ain shod'], 'طه': ['taha', 'toha', 'ta ha'], 'طسم': ['ta sin mim', 'tosin mim'], 'طس': ['ta sin', 'tosin'], 'يس': ['yasin', 'ya sin', 'yaasiin'], 'ص': ['sad', 'shod', 'saad'], 'حم': ['ha mim', 'hamim'], 'عسق': ['ain sin qaf', 'ain sin qof'], 'ق': ['qaf', 'qof', 'qaaf'], 'ن': ['nun', 'noon'] };
@@ -1768,7 +1773,7 @@
       }
       aiFallbackStreak = 0; updateVoiceMonitor(best, false); evaluateInput(best, isInterim); if (res.isFinal) lastInterimWordsCount = 0;
     }
-    function checkAndTriggerAutoNextPage() { advancePastNonWords(); if (flatWords.length > 0 && cursorIdx >= flatWords.length) { sessionPagesCompleted++;
+    function checkAndTriggerAutoNextPage() { advancePastNonWords(); if (flatWords.length > 0 && cursorIdx >= flatWords.length) { sessionPagesCompleted++; if (reverseKaraoke && !passDirty) ziyadahCleanPages.add(currentPage);
       if (sessionPillar === 'Mutqin' && currentPage < 604 && getJuzFromPage(currentPage + 1) !== getJuzFromPage(currentPage) && !getMutqinGateInfo(getJuzFromPage(currentPage + 1)).ok) { showToast('Juz berikutnya belum tercatat Mutqin — sesi berhenti di batas juz. Matikan mic untuk menyimpan.', true); return; }
       if (currentPage < 604 && !autoAdvanceTimer) autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; loadQPC2Page(currentPage + 1, true); }, 700); } }
 
@@ -1818,11 +1823,11 @@
     function markSpeech() { lastSpeechTs = Date.now(); stallArmed = true; }   // ada ucapan berhuruf Arab (walau belum cocok)
     function resetStallClock() { const t = Date.now(); lastProgressTs = t; lastSpeechTs = t; }   // setelah mic dijeda lalu lanjut
     function stallEligible() {
-      return micOn && !micStopRequested && !micPausedForModal && !mutqinLocked && reverseKaraoke && isReviewPillar(sessionPillar);
+      return micOn && !micStopRequested && !micPausedForModal && !mutqinLocked && reverseKaraoke && (isReviewPillar(sessionPillar) || sessionPillar === 'Ziyadah');
     }
     function autoCountMistake(type) {
       const { surah, ayah } = getCurrentSurahAndAyah();
-      sessionMistakes++; episodeCounted = true;
+      sessionMistakes++; episodeCounted = true; if (micOn) playWrongBeep();
       sessionMistakeItems.push({ surah, ayah, type, counted: true, auto: true });
       updateSessionMetrics(); renderSessionMistakeList();
     }
@@ -1833,9 +1838,9 @@
       if (now - lastProgressTs >= noAdvanceSec * 1000) autoCountMistake(`Tidak maju (${noAdvanceSec} dtk)`);
     }
     function countHelpMistake(type) {   // Intip / Buka: dihitung salah per klik (hanya Mutqin & Ulang 7 Hari)
-      if (!isReviewPillar(sessionPillar)) { markActivity(); return; }
+      passDirty = true; ziyadahDirtyPages.add(currentPage);
       const { surah, ayah } = getCurrentSurahAndAyah();
-      sessionMistakes++; sessionMistakeItems.push({ surah, ayah, type, counted: true, auto: true });
+      sessionMistakes++; if (micOn) playWrongBeep(); sessionMistakeItems.push({ surah, ayah, type, counted: true, auto: true });
       markActivity(); updateSessionMetrics(); renderSessionMistakeList();
     }
     function stallReset() { stallArmed = false; episodeCounted = false; utteranceMatched = false; lastSpeechTs = 0; }
@@ -1900,6 +1905,7 @@
         if (foundAt !== -1) { for (let k = cursorIdx; k <= foundAt; k++) { if (!revealed.has(k)) { revealed.add(k); sessionTotalRevealed++; hasUnsavedProgress = true; } } lastMatchedIdx = foundAt; cursorIdx = foundAt + 1; matchedCount++; }
       }
       lastInterimWordsCount = isInterim ? tokens.length : 0; advancePastNonWords();
+      if (matchedCount > 0 && !reverseKaraoke) { passDirty = true; ziyadahDirtyPages.add(currentPage); }   // dibaca saat teks terlihat
       if (matchedCount > 0) {
         if (isInterim) utteranceMatched = true; else utteranceMatched = false;
         markProgress(); fastRender(lastMatchedIdx); if (!isInterim) updateVoiceMonitor(''); checkAndTriggerAutoNextPage();
@@ -1996,9 +2002,11 @@
       const pStart = Math.min(sessionStartPage, currentPage), pEnd = Math.max(sessionStartPage, currentPage), pageRangeLabel = pStart === pEnd ? `Hal ${pStart}` : `Hal ${pStart}–${pEnd}`;
       const surahSel = document.getElementById('surah-select'), surahLabel = surahSel.options[surahSel.selectedIndex]?.text || pageRangeLabel;
       const extraNotes = document.getElementById('session-notes').value.trim(), juzEst = getJuzFromPage(pEnd);
-      const autoQuality = sessionMistakes <= 2 ? 'Hijau' : (sessionMistakes <= 5 ? 'Kuning' : 'Merah');
+      const autoQuality = sessionPillar === 'Ziyadah' || sessionMistakes <= 2 ? 'Hijau' : (sessionMistakes <= 5 ? 'Kuning' : 'Merah');   // Ziyadah: salah hanya informasi
       const totalPortion = parseFloat(Math.max(0.05, sessionPagesCompleted + (sessionPagesCompleted > 0 ? (revealed.size / Math.max(1, flatWords.length)) : coverage)).toFixed(2));
       const autoSummary = `Otomatis (${isAuto ? 'Auto-Save' : 'Manual'}): ${pageRangeLabel}, Putaran ${sessionRepeat}x, Salah ${sessionMistakes}, Intip ${sessionPeeks}`;
+      if (passDirty || (!reverseKaraoke && !revealed.size)) ziyadahDirtyPages.add(currentPage);   // bantuan / teks terlihat
+      const ziyadahExcluded = [...ziyadahDirtyPages].filter(p => !ziyadahCleanPages.has(p));
       const pillarAtSave = sessionPillar, grp = pillarGroup(pillarAtSave);
       let cycleNote = '', roundCompleted = false;
       if (grp) {
@@ -2008,10 +2016,11 @@
         else if (resCycle.roundCompleted) { const ev = evaluateJuzMutqinStatus(juzEst, [], grp); showToast(`Putaran penuh Juz ${juzEst} tercatat! (${ev.roundCount}/7 Putaran • ${ev.statusLabel})`); cycleNote = ` | Putaran Juz ${juzEst} tuntas (${ev.roundCount}/7)`; }
       }
       const _mqBefore = (getMutqinReplay().perJuz[juzEst]?.rounds) || 0;
-      const { data: inserted, error } = await sb.from('tahfizh_logs').insert([{ user_id: currentUser.id, pillar: pillarAtSave, surah: `QS. ${surahLabel.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '')}`, juz: juzEst, page: pEnd, page_start: pStart, page_end: pEnd, portion_value: totalPortion, repetition_count: sessionRepeat, mistakes_count: sessionMistakes, quality: autoQuality, notes: (extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary) + cycleNote + mistakeDetailForCommit() }]).select();
+      const { data: inserted, error } = await sb.from('tahfizh_logs').insert([{ user_id: currentUser.id, pillar: pillarAtSave, surah: `QS. ${surahLabel.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '')}`, juz: juzEst, page: pEnd, page_start: pStart, page_end: pEnd, portion_value: totalPortion, repetition_count: sessionRepeat, mistakes_count: sessionMistakes, quality: autoQuality, notes: (extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary) + cycleNote + (pillarAtSave === 'Ziyadah' && ziyadahExcluded.length ? ` | Tidak bersih hal: ${ziyadahExcluded.join(',')}` : '') + mistakeDetailForCommit() }]).select();
       if (error) { showToast("Gagal simpan: " + error.message, true); return null; }
       if (inserted && inserted[0]?.id) { lastSavedLogId = inserted[0].id; sessionMistakeItems.forEach(m => { if (!m.logId) m.logId = lastSavedLogId; }); }
       const mistakesSaved = sessionMistakes, peeksSaved = sessionPeeks;
+      if (pillarAtSave === 'Ziyadah') { ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); }
       hasUnsavedProgress = false; sessionStartPage = currentPage; sessionTotalRevealed = 0; sessionPagesCompleted = 0; document.getElementById('session-notes').value = '';
       if (!isAuto && pillarAtSave !== 'Mutqin') showToast("Setoran terverifikasi berhasil disimpan!");
       await fetchUserLogs(); updateDashboardUI();
@@ -2037,14 +2046,14 @@
 
     function exportCSV() {
       if (!userLogs.length) return showToast("Belum ada data", true);
-      let csv = 'Tanggal,Pilar,Surat,Halaman,Juz,Kualitas,Catatan\n'; userLogs.forEach(l => { csv += `"${new Date(l.created_at).toLocaleDateString('id-ID')}","${l.pillar}","${l.surah || '-'}","${l.page || '-'}","${l.juz || '-'}","${l.quality || '-'}","${(l.notes || '').replace(/"/g, '""')}"\n`; });
+      let csv = 'Tanggal,Pilar,Surat,Halaman,Juz,Kualitas,Catatan\n'; userLogs.forEach(l => { csv += `"${new Date(l.created_at).toLocaleDateString('id-ID')}","${l.pillar}","${l.surah || '-'}","${l.page || '-'}","${l.juz || '-'}","${l.pillar === 'Ziyadah' ? 'Hafalan baru' : (l.quality || '-')}","${(l.notes || '').replace(/"/g, '""')}"\n`; });
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Rekap_Tahfizh_${currentUser?.full_name || 'santri'}.csv`; a.click();
     }
 
     function exportPDF() {
       if (!userLogs.length) return showToast("Belum ada data", true);
       const { jsPDF } = window.jspdf; const doc = new jsPDF(); doc.setFontSize(14); doc.text("Laporan Progres Tahfizh Mudawamah", 14, 18);
-      let y = 30; userLogs.forEach((l, i) => { if (y > 275) { doc.addPage(); y = 20; } doc.setFontSize(8.5); doc.text(`${i + 1}. [${l.pillar}] ${l.surah || ('Juz ' + l.juz)} - Hal ${l.page || '-'} (${l.quality || '-'})`, 14, y); y += 5.5; }); doc.save(`Rapor_Tahfizh_${currentUser?.full_name || 'santri'}.pdf`);
+      let y = 30; userLogs.forEach((l, i) => { if (y > 275) { doc.addPage(); y = 20; } doc.setFontSize(8.5); doc.text(`${i + 1}. [${l.pillar}] ${l.surah || ('Juz ' + l.juz)} - Hal ${l.page || '-'} (${l.pillar === 'Ziyadah' ? 'Hafalan baru' : (l.quality || '-')})`, 14, y); y += 5.5; }); doc.save(`Rapor_Tahfizh_${currentUser?.full_name || 'santri'}.pdf`);
     }
 
     let wakeLockSentinel = null, micTimerInterval = null, micElapsedSeconds = 0, audioCtx = null;
