@@ -1579,14 +1579,18 @@
     }
 
     function getCurrentSurahAndAyah() {
-      const sel = document.getElementById('surah-select'), surahName = (sel.options[sel.selectedIndex]?.text || `Hal. ${currentPage}`).replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '');
+      const sel = document.getElementById('surah-select'), no = parseInt(flatWords[cursorIdx]?.location, 10), surahName = ((sel.options[no - 1] || sel.options[sel.selectedIndex])?.dataset.origText || `Hal. ${currentPage}`).replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '');
       const parts = (flatWords[cursorIdx]?.location || '').split(':');
       return { surah: `QS. ${surahName}`, ayah: parts.length >= 2 ? parseInt(parts[1], 10) || 1 : 1 };
     }
 
+    function maskSurah(label) {
+      const hit = SURAHS.find(([, name]) => label === `QS. ${name}`);
+      return hit && !isSurahAyah1Revealed(hit[0]) ? 'QS. • • •' : label;
+    }
     function renderSessionMistakeList() {
       const box = document.getElementById('session-mistakes-list'); if (!box) return;
-      box.innerHTML = sessionMistakeItems.length ? sessionMistakeItems.map((m, i) => `<div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[10px]"><span><b>${m.surah}:${m.ayah}</b> • ${m.type}${m.optIn ? ' <i class="text-slate-400">(belum dihitung)</i>' : (m.soft && !m.counted ? ' <i class="text-slate-400">(tidak dihitung salah)</i>' : '')}${m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah || 1})` : ''}</span><button type="button" onclick="removeMistakeItem(${i})" class="text-rose-600 font-bold px-1">×</button></div>`).join('') : '<p class="text-[10px] text-slate-400 italic text-center py-1">Belum ada titik salah/rawan tercatat.</p>';
+      box.innerHTML = sessionMistakeItems.length ? sessionMistakeItems.map((m, i) => `<div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[10px]"><span><b>${maskSurah(m.surah)}:${m.ayah}</b> • ${m.type}${m.optIn ? ' <i class="text-slate-400">(belum dihitung)</i>' : (m.soft && !m.counted ? ' <i class="text-slate-400">(tidak dihitung salah)</i>' : '')}${m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah || 1})` : ''}</span><button type="button" onclick="removeMistakeItem(${i})" class="text-rose-600 font-bold px-1">×</button></div>`).join('') : '<p class="text-[10px] text-slate-400 italic text-center py-1">Belum ada titik salah/rawan tercatat.</p>';
     }
 
     function removeMistakeItem(idx) {
@@ -1904,7 +1908,7 @@
     }
 
     function isSurahAyah1Revealed(sNo) {
-      if (tilawahMode || !reverseKaraoke) return true;
+      if (tilawahMode) return true;
       const target = String(sNo || '');
       if (!target) return true;
       const ayah1Indices = [];
@@ -1914,7 +1918,7 @@
           ayah1Indices.push(i);
         }
       }
-      if (!ayah1Indices.length) return true;
+      if (!ayah1Indices.length) return flatWords.some(w => String(w.location || '').split(':')[0] === target);
       return ayah1Indices.every(idx => revealed.has(idx));
     }
 
@@ -1922,7 +1926,8 @@
       const headers = document.querySelectorAll('#mushaf-lines .surah-cartouche, #mushaf-lines .basmallah-row');
       headers.forEach(el => {
         const sNo = el.dataset.surahNo;
-        const hide = sNo ? !isSurahAyah1Revealed(sNo) : (!tilawahMode && reverseKaraoke);
+        const isBasmala = el.classList.contains('basmallah-row');   // basmalah hanya ikut tersembunyi saat ayat ditutup
+        const hide = (!isBasmala || reverseKaraoke) && (sNo ? !isSurahAyah1Revealed(sNo) : !tilawahMode && reverseKaraoke);
         el.classList.toggle('surah-hidden-text', hide);
         const target = el.querySelector('.surah-text-inner') || el;
         const orig = target.dataset.origText || '';
@@ -1940,11 +1945,13 @@
           const opt = sel.options[i];
           const orig = opt.dataset.origText || opt.textContent;
           const sNo = opt.dataset.surahNo;
-          const hideOpt = (i === sel.selectedIndex) && !tilawahMode && reverseKaraoke && sNo && !isSurahAyah1Revealed(sNo);
+          const hideOpt = (i === sel.selectedIndex) && sNo && !isSurahAyah1Revealed(sNo);
           const nextText = hideOpt ? `• • • (Hal. ${opt.value})` : orig;
           if (opt.textContent !== nextText) opt.textContent = nextText;
         }
       }
+      if (typeof updateMjTitle === 'function') updateMjTitle();   // judul atas ikut muncul setelah ayat 1
+      renderSessionMistakeList();
     }
 
     function revealCurrent() {
@@ -2312,7 +2319,7 @@
       const unread = isUnreadNewPage(), lastPage = unread ? currentPage - 1 : currentPage;
       const pStart = Math.min(sessionStartPage, lastPage), pEnd = Math.max(sessionStartPage, lastPage), pageRangeLabel = pStart === pEnd ? `Hal ${pStart}` : `Hal ${pStart}–${pEnd}`;
       const surahSel = document.getElementById('surah-select'), prevLoc = unread ? (pageCache[lastPage]?.lines || []).flatMap(r => r.words || [])[0]?.location : null;
-      const surahIdx = prevLoc ? parseInt(prevLoc, 10) - 1 : surahSel.selectedIndex, surahLabel = surahSel.options[surahIdx]?.text || pageRangeLabel;
+      const surahIdx = prevLoc ? parseInt(prevLoc, 10) - 1 : surahSel.selectedIndex, surahLabel = surahSel.options[surahIdx]?.dataset.origText || pageRangeLabel;
       const extraNotes = document.getElementById('session-notes').value.trim(), juzEst = getJuzFromPage(pEnd);
       const autoQuality = sessionPillar === 'Ziyadah' || sessionMistakes <= 2 ? 'Hijau' : (sessionMistakes <= 5 ? 'Kuning' : 'Merah');   // Ziyadah: salah hanya informasi
       const totalPortion = parseFloat(Math.max(0.05, sessionPagesCompleted + (sessionPagesCompleted > 0 ? ((pageCounted || unread) ? 0 : revealed.size / Math.max(1, flatWords.length)) : coverage)).toFixed(2));
