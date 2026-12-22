@@ -119,8 +119,6 @@
       color: var(--brand);
       margin: 0.1rem 0 0.2rem;
     }
-    .surah-hidden-text { color: transparent !important; text-shadow: none !important; }
-    html[data-theme="dark"] .surah-hidden-text { color: transparent !important; text-shadow: none !important; }
     /* Setiap baris WAJIB muat penuh: ukuran huruf dihitung ulang oleh fitMushafLines().
        overflow dibiarkan visible agar harakat atas/bawah tidak terpotong. */
     .mushaf-line {
@@ -277,6 +275,16 @@
     html[data-theme="dark"] #voice-monitor { background-color: #0e1b19 !important; border-color: #2a403b !important; }
     html[data-theme="dark"] .nav-btn.text-teal-600 { background: rgba(134, 214, 200, 0.12); }
     html[data-theme="dark"] #auth-screen > div { border-color: rgba(185, 138, 36, 0.3); }
+
+    /* Pastikan teks nama surat & basmallah tersembunyi di mode terang maupun gelap */
+    #mushaf-lines .surah-cartouche.surah-hidden-text,
+    #mushaf-lines .basmallah-row.surah-hidden-text,
+    html[data-theme="dark"] #mushaf-lines .surah-cartouche.surah-hidden-text,
+    html[data-theme="dark"] #mushaf-lines .basmallah-row.surah-hidden-text {
+      color: transparent !important;
+      -webkit-text-fill-color: transparent !important;
+      text-shadow: none !important;
+    }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -1884,7 +1892,7 @@
       const headers = document.querySelectorAll('#mushaf-lines .surah-cartouche, #mushaf-lines .basmallah-row');
       headers.forEach(el => {
         const sNo = el.dataset.surahNo;
-        const hide = sNo ? !isSurahAyah1Revealed(sNo) : false;
+        const hide = sNo ? !isSurahAyah1Revealed(sNo) : (!tilawahMode && reverseKaraoke);
         el.classList.toggle('surah-hidden-text', hide);
       });
       const sel = document.getElementById('surah-select');
