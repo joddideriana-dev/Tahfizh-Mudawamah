@@ -1843,20 +1843,36 @@
           const h = document.createElement('div');
           h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900';
           if (sNo) h.dataset.surahNo = sNo;
+          const _hOrig = row.text || `سورة ${row.surah || ''}`;
           const hText = document.createElement('span');
           hText.className = 'surah-text-inner';
-          hText.textContent = row.text || `سورة ${row.surah || ''}`;
+          hText.dataset.origText = _hOrig;
+          if (!tilawahMode && reverseKaraoke) {
+            h.classList.add('surah-hidden-text');
+            hText.textContent = ' ';
+            hText.style.visibility = 'hidden';
+          } else {
+            hText.textContent = _hOrig;
+            hText.style.visibility = 'visible';
+          }
           h.appendChild(hText);
-          if (!tilawahMode && reverseKaraoke) h.classList.add('surah-hidden-text');
           linesEl.appendChild(h);
           return;
         }
         if (row.type === 'basmala') {
+          const _bOrig = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
           const b = document.createElement('div');
           b.className = 'basmallah-row font-arabic';
+          b.dataset.origText = _bOrig;
           if (_pendingHeaderSurah) b.dataset.surahNo = _pendingHeaderSurah;
-          b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
-          if (!tilawahMode && reverseKaraoke) b.classList.add('surah-hidden-text');
+          if (!tilawahMode && reverseKaraoke) {
+            b.classList.add('surah-hidden-text');
+            b.textContent = ' ';
+            b.style.visibility = 'hidden';
+          } else {
+            b.textContent = _bOrig;
+            b.style.visibility = 'visible';
+          }
           linesEl.appendChild(b);
           return;
         }
@@ -1908,6 +1924,15 @@
         const sNo = el.dataset.surahNo;
         const hide = sNo ? !isSurahAyah1Revealed(sNo) : (!tilawahMode && reverseKaraoke);
         el.classList.toggle('surah-hidden-text', hide);
+        const target = el.querySelector('.surah-text-inner') || el;
+        const orig = target.dataset.origText || '';
+        if (hide) {
+          target.style.visibility = 'hidden';
+          if (target.textContent !== ' ') target.textContent = ' ';
+        } else {
+          target.style.visibility = 'visible';
+          if (orig && target.textContent !== orig) target.textContent = orig;
+        }
       });
       const sel = document.getElementById('surah-select');
       if (sel && sel.options.length) {
