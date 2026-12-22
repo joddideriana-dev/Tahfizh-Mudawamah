@@ -584,11 +584,12 @@
                 <button type="button" onclick="setAdminTrafficPeriod('year')" id="btn-adm-tr-year" class="flex-1 px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 whitespace-nowrap">Tahun</button>
                 <button type="button" onclick="setAdminTrafficPeriod('all')" id="btn-adm-tr-all" class="flex-1 px-2 py-1 rounded-lg bg-white text-teal-700 shadow-sm font-bold whitespace-nowrap">Semua</button>
               </div>
+              <select onchange="setAdminTrafficMetric(this.value)" aria-label="Jenis data traffic" class="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700"><option value="visit">Jumlah kunjungan</option><option value="log">Jumlah setoran</option></select>
               <div class="relative w-full h-52"><canvas id="adminTrafficChart"></canvas></div>
               <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table class="w-full text-[10px] text-left">
                   <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
-                    <tr><th class="py-1.5 px-2">Nama</th><th class="py-1.5 px-2 text-center">Hari</th><th class="py-1.5 px-2 text-center">Minggu</th><th class="py-1.5 px-2 text-center">Bulan</th><th class="py-1.5 px-2 text-center">Tahun</th><th class="py-1.5 px-2 text-center">Semua</th></tr>
+                    <tr><th class="py-1.5 px-2">Nama</th><th class="py-1.5 px-2 text-center">Hari</th><th class="py-1.5 px-2 text-center">Minggu</th><th class="py-1.5 px-2 text-center">Bulan</th><th class="py-1.5 px-2 text-center">Tahun</th><th class="py-1.5 px-2 text-center">Semua</th><th class="py-1.5 px-2 text-center whitespace-nowrap">Terakhir aktif</th></tr>
                   </thead>
                   <tbody id="admin-traffic-table-body" class="divide-y divide-slate-100"></tbody>
                 </table>
@@ -1117,6 +1118,7 @@
 
     async function loadUserProfileFromPhone(profileObj) {
       currentUser = profileObj;
+      recordVisit();
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('main-dashboard').classList.remove('hidden');
       document.getElementById('header-user-name').textContent = currentUser.full_name;
@@ -1140,6 +1142,7 @@
     async function loadUserProfile(authUser) {
       const { data: profile } = await sb.from('profiles').select('*').eq('id', authUser.id).single();
       currentUser = profile || { id: authUser.id, email: authUser.email, full_name: authUser.email.split('@')[0], role: 'user' };
+      recordVisit();
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('main-dashboard').classList.remove('hidden');
       document.getElementById('header-user-name').textContent = currentUser.full_name;
@@ -1355,9 +1358,25 @@
       chartInstance = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Ziyadah', data: zData.map(v => parseFloat(v.toFixed(1))), backgroundColor: '#1e6e63', borderRadius: 5 }, { label: 'Ulang 7 Hari', data: uData, backgroundColor: '#3a5e78', borderRadius: 5 }, { label: 'Mutqin', data: mData, backgroundColor: '#ad7f1f', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 8, font: { size: 9, weight: 'bold' } } } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } } });
     }
 
+    /* ===== Kunjungan: server mencatat maksimal 1 kali per 30 menit per pengguna ===== */
+    async function recordVisit() {
+      if (!currentUser) return;
+      try { const { error } = await sb.rpc('log_visit'); if (error) console.warn('Catat kunjungan:', error.message); } catch (_) {}
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recordVisit(); });
+
+    let adminTrafficMetric = 'visit', adminVisitRows = [], adminVisitError = '';
+    async function loadVisitStats() {
+      const n = new Date(), at = (y, m, d) => new Date(y, m, d).toISOString(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+      const { data, error } = await sb.rpc('admin_visit_stats', { p_day: at(y, m, d), p_week: at(y, m, d - 6), p_month: at(y, m, 1), p_year: at(y, 0, 1) });
+      adminVisitRows = data || []; adminVisitError = error ? error.message : '';
+    }
+    function setAdminTrafficMetric(v) { adminTrafficMetric = v; renderAdminTrafficChartByName(allUsersData, allGlobalLogs); }
+
     async function loadAdminData() {
       const [{ data: users }, { data: logs }, { data: phones }] = await Promise.all([sb.from('profiles').select('*'), sb.from('tahfizh_logs').select('*'), sb.from('allowed_phones').select('*').order('created_at', { ascending: false })]);
       allUsersData = users || []; allGlobalLogs = logs || [];
+      await loadVisitStats();
       document.getElementById('admin-total-users').textContent = `${(phones || []).filter(p => p.is_active).length || allUsersData.filter(u => u.is_active).length} Santri`;
       const totP = allGlobalLogs.filter(l => l.pillar === 'Ziyadah' && l.portion_value).reduce((s, i) => s + parseFloat(i.portion_value), 0);
       document.getElementById('admin-total-pages-global').textContent = `${Math.round(totP)} Hal`;
@@ -1368,7 +1387,7 @@
       ['whitelist','leaderboard','announcement','promo'].forEach(s => { document.getElementById(`admin-sub-${s}`).classList.add('hidden'); document.getElementById(`btn-adm-sub-${s}`).className = "py-1.5 rounded-xl text-slate-500 hover:text-slate-800"; });
       document.getElementById(`admin-sub-${sub}`).classList.remove('hidden'); document.getElementById(`btn-adm-sub-${sub}`).className = "py-1.5 rounded-xl bg-white text-teal-700 shadow-sm";
       if (sub === 'announcement' || sub === 'promo') loadInfoBanners(true);
-      if (sub === 'leaderboard') setTimeout(() => renderAdminTrafficChartByName(allUsersData, allGlobalLogs), 60);
+      if (sub === 'leaderboard') loadVisitStats().then(() => renderAdminTrafficChartByName(allUsersData, allGlobalLogs));
     }
 
     async function addAllowedPhone(phoneInput, fullNameInput, role = 'user') {
@@ -1404,16 +1423,18 @@
       const nameByUserId = new Map(); (profiles || []).forEach(p => nameByUserId.set(p.id, (p.full_name || p.email || 'Santri').trim()));
       const now = new Date(), startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).getTime(), startWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0).getTime(), startMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0).getTime(), startYear = new Date(now.getFullYear(), 0, 1, 0, 0, 0).getTime();
       const statsMap = new Map();
-      (logs || []).forEach(log => {
+      const isVisit = adminTrafficMetric === 'visit', unit = isVisit ? 'kunjungan' : 'setoran';
+      if (isVisit) adminVisitRows.forEach(v => statsMap.set(v.user_id, { name: nameByUserId.get(v.user_id) || 'Santri', day: Number(v.day), week: Number(v.week), month: Number(v.month), year: Number(v.year), all: Number(v.total), last: new Date(v.last_visit).getTime() }));
+      (isVisit ? [] : logs || []).forEach(log => {
         const uid = log.user_id, ts = new Date(log.created_at).getTime() || 0;
         const cur = statsMap.get(uid) || { name: nameByUserId.get(uid) || 'Santri', day: 0, week: 0, month: 0, year: 0, all: 0 };
-        cur.all += 1; if (ts >= startYear) cur.year += 1; if (ts >= startMonth) cur.month += 1; if (ts >= startWeek) cur.week += 1; if (ts >= startDay) cur.day += 1;
+        cur.all += 1; cur.last = Math.max(cur.last || 0, ts); if (ts >= startYear) cur.year += 1; if (ts >= startMonth) cur.month += 1; if (ts >= startWeek) cur.week += 1; if (ts >= startDay) cur.day += 1;
         statsMap.set(uid, cur);
       });
       const rankedAll = Array.from(statsMap.values()).sort((a, b) => b[activeAdminTrafficPeriod] - a[activeAdminTrafficPeriod] || b.all - a.all), rankedChart = rankedAll.slice(0, 10);
-      if (tbody) tbody.innerHTML = rankedAll.length ? rankedAll.map(r => `<tr><td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">${r.name}</td><td class="py-1.5 px-2 text-center font-mono">${r.day}</td><td class="py-1.5 px-2 text-center font-mono">${r.week}</td><td class="py-1.5 px-2 text-center font-mono">${r.month}</td><td class="py-1.5 px-2 text-center font-mono">${r.year}</td><td class="py-1.5 px-2 text-center font-mono font-bold text-teal-700">${r.all}</td></tr>`).join('') : '<tr><td colspan="6" class="py-3 text-center text-slate-400 italic">Belum ada data traffic.</td></tr>';
+      if (tbody) tbody.innerHTML = rankedAll.length ? rankedAll.map(r => `<tr><td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">${escHtml(r.name)}</td><td class="py-1.5 px-2 text-center font-mono">${r.day}</td><td class="py-1.5 px-2 text-center font-mono">${r.week}</td><td class="py-1.5 px-2 text-center font-mono">${r.month}</td><td class="py-1.5 px-2 text-center font-mono">${r.year}</td><td class="py-1.5 px-2 text-center font-mono font-bold text-teal-700">${r.all}</td><td class="py-1.5 px-2 text-center whitespace-nowrap">${r.last ? new Date(r.last).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}</td></tr>`).join('') : `<tr><td colspan="7" class="py-3 text-center text-slate-400 italic">${isVisit && adminVisitError ? 'Gagal memuat kunjungan: ' + escHtml(adminVisitError) : 'Belum ada data traffic.'}</td></tr>`;
       if (adminTrafficChartInstance) adminTrafficChartInstance.destroy();
-      adminTrafficChartInstance = new Chart(canvas.getContext('2d'), { type: 'bar', data: { labels: rankedChart.map(r => r.name), datasets: [{ label: `Traffic (${activeAdminTrafficPeriod.toUpperCase()})`, data: rankedChart.map(r => r[activeAdminTrafficPeriod] ?? r.all), backgroundColor: '#1e6e63', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y}x setoran` } } }, scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+      adminTrafficChartInstance = new Chart(canvas.getContext('2d'), { type: 'bar', data: { labels: rankedChart.map(r => r.name), datasets: [{ label: `Traffic (${activeAdminTrafficPeriod.toUpperCase()})`, data: rankedChart.map(r => r[activeAdminTrafficPeriod] ?? r.all), backgroundColor: '#1e6e63', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y}x ${unit}` } } }, scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     }
 
     function getAdminLeaderboardData() {
