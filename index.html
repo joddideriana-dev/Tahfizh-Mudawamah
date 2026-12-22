@@ -1712,6 +1712,7 @@
       if (!preserveSession && (micOn || sessionSaving)) {   // jangan pindah: bacaan belum tersimpan
         document.getElementById('page-input').value = String(currentPage);
         document.getElementById('surah-select').selectedIndex = shownSurahIdx;
+        syncSurahHeaderVisibility();
         return showToast(micOn ? 'Matikan mic dulu agar bacaan tersimpan, lalu pindah halaman.' : 'Sedang menyimpan sesi, tunggu sebentar.', true);
       }
       if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
@@ -1843,6 +1844,7 @@
               if (nw && nw.location) { sNo = String(nw.location).split(':')[0] || ''; break; }
             }
           }
+          sNo = sNo ? String(parseInt(sNo, 10)) : '';   // data halaman menulis "002", location menulis "2:1:1"
           _pendingHeaderSurah = sNo;
           const h = document.createElement('div');
           h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900';
@@ -1918,7 +1920,8 @@
           ayah1Indices.push(i);
         }
       }
-      if (!ayah1Indices.length) return flatWords.some(w => String(w.location || '').split(':')[0] === target);
+      if (!ayah1Indices.length) return flatWords.some(w => String(w.location || '').split(':')[0] === target)
+        || flatWords.every((w, i) => revealed.has(i));   // judul di kaki halaman: muncul saat halaman selesai dibaca
       return ayah1Indices.slice(0, 3).every(idx => revealed.has(idx));   // cukup 3 kata pertama (atau seluruh ayat bila lebih pendek)
     }
 
@@ -1941,6 +1944,10 @@
       });
       const sel = document.getElementById('surah-select');
       if (sel && sel.options.length) {
+        // Drop down pindah ke surat baru bersamaan dengan munculnya judul di mushaf; kembali lagi jika halaman diulang.
+        let readingSurah = shownSurahIdx + 1;
+        revealed.forEach(i => { const n = parseInt(flatWords[i]?.location, 10); if (n > readingSurah && isSurahAyah1Revealed(n)) readingSurah = n; });
+        if (sel.selectedIndex !== readingSurah - 1) sel.selectedIndex = readingSurah - 1;
         for (let i = 0; i < sel.options.length; i++) {
           const opt = sel.options[i];
           const orig = opt.dataset.origText || opt.textContent;
