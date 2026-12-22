@@ -1450,7 +1450,7 @@
       let y = 30; d.forEach((s, i) => { doc.setFontSize(9); doc.text(`${i + 1}. ${s.name} - Mutqin: ${s.mutqinJuz} Juz - Ziyadah: ${s.ziyadahCount}x`, 14, y); y += 6; }); doc.save('Laporan_Master_Tahfizh.pdf');
     }
 
-    let targetSurahStartNo = null, activeSurahNo = null;
+    let targetSurahStartNo = null, activeSurahNo = null, shownSurahIdx = 0, sessionSaving = false;
     function populateSurahDropdown() { document.getElementById('surah-select').innerHTML = SURAHS.map(([no, name, page]) => `<option value="${page}" data-surah-no="${no}">${no}. ${name} (Hal. ${page})</option>`).join(''); }
     function loadQPC2PageFromSurahSelect(selEl) { const opt = selEl.options[selEl.selectedIndex]; loadQPC2Page(selEl.value, false, opt ? parseInt(opt.dataset.surahNo, 10) : null); }
     function syncSurahDropdown(pageNum) { let activeStart = 1; for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; } document.getElementById('surah-select').value = String(activeStart); }
@@ -1584,6 +1584,11 @@
     }
 
     async function loadQPC2Page(pageNum, preserveSession = false, targetSurahNo = null) {
+      if (!preserveSession && (micOn || sessionSaving)) {   // jangan pindah: bacaan belum tersimpan
+        document.getElementById('page-input').value = String(currentPage);
+        document.getElementById('surah-select').selectedIndex = shownSurahIdx;
+        return showToast(micOn ? 'Matikan mic dulu agar bacaan tersimpan, lalu pindah halaman.' : 'Sedang menyimpan sesi, tunggu sebentar.', true);
+      }
       if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
       targetSurahStartNo = targetSurahNo || null; if (targetSurahNo) activeSurahNo = targetSurahNo; else if (!preserveSession) activeSurahNo = null;
       const p = Math.max(1, Math.min(604, Number(pageNum) || 1)); currentPage = p;
@@ -1598,7 +1603,7 @@
       if (!preserveSession) { helpSeq++; sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; sessionLetters = 0; ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); parkedCount.mistakes = 0; parkedCount.peeks = 0; }
       updateSessionMetrics(); renderPage(pageCache[p]);
       const shownSurah = targetSurahNo || parseInt(String(flatWords[0]?.location || '').split(':')[0], 10);
-      if (shownSurah) { document.getElementById('surah-select').selectedIndex = shownSurah - 1; if (typeof updateMjTitle === 'function') updateMjTitle(); }
+      if (shownSurah) { shownSurahIdx = shownSurah - 1; document.getElementById('surah-select').selectedIndex = shownSurahIdx; if (typeof updateMjTitle === 'function') updateMjTitle(); }
       const nextP = p + 1;
       if (nextP <= 604 && !pageCache[nextP]) fetch(`${DATA_DIR}page-${pad3(nextP)}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) pageCache[nextP] = j; }).catch(() => {});
       prepareActivePageIndex();
@@ -1993,9 +1998,12 @@
     async function autoSaveSessionIfNeeded(reason = 'auto') {
       releaseScreenWakeLock(); stopMicTimer(true); const st = document.getElementById('stt-status');
       if (!currentUser || !hasUnsavedProgress || (sessionTotalRevealed < 3 && sessionPagesCompleted === 0)) { if (st && reason !== 'error') st.textContent = 'Mic OFF'; return; }
+      sessionSaving = true;
+      try {
       await Promise.race([simBusy, new Promise(r => setTimeout(r, 3000))]); simHideCard();
       if (['stop', 'error', 'disconnect'].includes(reason) && isReviewPillar(sessionPillar) && sessionMistakeItems.some(m => !m.logId)) { scReason = reason; if (st) st.textContent = 'Menunggu konfirmasi catatan...'; openSaveConfirm(); return; }
       await finishSessionSave(reason);
+      } finally { sessionSaving = false; }
     }
     async function finishSessionSave(reason) {
       const st = document.getElementById('stt-status'), items = sessionMistakeItems.filter(m => !m.logId && !m.optIn).map(m => ({ ...m })), dur = lastSessionDurationSec;
