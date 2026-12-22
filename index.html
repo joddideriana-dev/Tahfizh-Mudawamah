@@ -119,6 +119,8 @@
       color: var(--brand);
       margin: 0.1rem 0 0.2rem;
     }
+    .surah-hidden-text { color: transparent !important; text-shadow: none !important; }
+    html[data-theme="dark"] .surah-hidden-text { color: transparent !important; text-shadow: none !important; }
     /* Setiap baris WAJIB muat penuh: ukuran huruf dihitung ulang oleh fitMushafLines().
        overflow dibiarkan visible agar harakat atas/bawah tidak terpotong. */
     .mushaf-line {
@@ -379,11 +381,6 @@
           
           <div class="px-1 pt-1.5">
           <div class="mushaf-frame mj-frame px-1.5 py-2 space-y-0.5">
-            <div class="flex items-center justify-between text-[9px] font-bold text-slate-500 pb-1 border-b border-amber-300/40">
-              <span id="meta-surah">QPC1 Uthmani</span>
-              <span id="progress-label" class="font-mono">0 / 0 kata</span>
-              <span id="meta-page">Hal. 1 / 604</span>
-            </div>
             <div id="mushaf-lines" class="font-arabic space-y-0.5 py-0.5" dir="rtl"></div>
             <div id="mutqin-lock" class="hidden absolute inset-0 z-20 flex-col items-center justify-center text-center p-5 gap-2 rounded-[inherit]" style="background:color-mix(in srgb, var(--paper) 95%, transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:var(--mushaf-ink)">
               <div class="text-3xl">🔒</div>
@@ -1521,7 +1518,7 @@
     }
 
     let targetSurahStartNo = null, activeSurahNo = null, shownSurahIdx = 0, sessionSaving = false;
-    function populateSurahDropdown() { document.getElementById('surah-select').innerHTML = SURAHS.map(([no, name, page]) => `<option value="${page}" data-surah-no="${no}">${no}. ${name} (Hal. ${page})</option>`).join(''); }
+    function populateSurahDropdown() { document.getElementById('surah-select').innerHTML = SURAHS.map(([no, name, page]) => `<option value="${page}" data-surah-no="${no}" data-orig-text="${no}. ${name} (Hal. ${page})">${no}. ${name} (Hal. ${page})</option>`).join(''); }
     function loadQPC2PageFromSurahSelect(selEl) { const opt = selEl.options[selEl.selectedIndex]; loadQPC2Page(selEl.value, false, opt ? parseInt(opt.dataset.surahNo, 10) : null); }
     function syncSurahDropdown(pageNum) { let activeStart = 1; for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; } document.getElementById('surah-select').value = String(activeStart); }
 
@@ -1803,8 +1800,9 @@
         const cls = 'word-chip' + (hidden ? ' hidden-word' : '') + (peeking.has(i) ? ' peeking' : '') + (reverseKaraoke && i === cursorIdx ? ' cursor-active' : '') + (i === flashIdx ? ' revealed-flash' : '');
         if (el.className !== cls) el.className = cls;
       }
-      document.getElementById('progress-label').textContent = `${revealed.size} / ${flatWords.length} kata`;
-      document.getElementById('active-loc').textContent = flatWords[cursorIdx] ? (flatWords[cursorIdx].location || `#${cursorIdx + 1}`) : 'Selesai';
+      const _pl = document.getElementById('progress-label'); if (_pl) _pl.textContent = `${revealed.size} / ${flatWords.length} kata`;
+      const _al = document.getElementById('active-loc'); if (_al) _al.textContent = flatWords[cursorIdx] ? (flatWords[cursorIdx].location || `#${cursorIdx + 1}`) : 'Selesai';
+      syncSurahHeaderVisibility();
     }
     function renderPage(doc, flashIdx = -1) {
       const linesEl = document.getElementById('mushaf-lines'); if (!doc || !Array.isArray(doc.lines)) return;
@@ -1814,9 +1812,32 @@
         const k = locs.findIndex(l => l.startsWith(`${activeSurahNo}:`));
         if (k > 0 && locs[k].split(':')[1] === '1') { for (let j = 0; j < k; j++) revealed.add(j); if (cursorIdx < k) cursorIdx = k; }
       }
-      doc.lines.forEach(row => {
-        if (row.type === 'surah-header') { const h = document.createElement('div'); h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900'; h.textContent = row.text || `سورة ${row.surah || ''}`; linesEl.appendChild(h); return; }
-        if (row.type === 'basmala') { const b = document.createElement('div'); b.className = 'basmallah-row font-arabic'; b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'; linesEl.appendChild(b); return; }
+      let _pendingHeaderSurah = null;
+      doc.lines.forEach((row, rIdx) => {
+        if (row.type === 'surah-header') {
+          let sNo = row.surah ? String(row.surah) : '';
+          if (!sNo) {
+            for (let j = rIdx + 1; j < doc.lines.length; j++) {
+              const nw = Array.isArray(doc.lines[j].words) ? doc.lines[j].words[0] : null;
+              if (nw && nw.location) { sNo = String(nw.location).split(':')[0] || ''; break; }
+            }
+          }
+          _pendingHeaderSurah = sNo;
+          const h = document.createElement('div');
+          h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900';
+          if (sNo) h.dataset.surahNo = sNo;
+          h.textContent = row.text || `سورة ${row.surah || ''}`;
+          linesEl.appendChild(h);
+          return;
+        }
+        if (row.type === 'basmala') {
+          const b = document.createElement('div');
+          b.className = 'basmallah-row font-arabic';
+          if (_pendingHeaderSurah) b.dataset.surahNo = _pendingHeaderSurah;
+          b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+          linesEl.appendChild(b);
+          return;
+        }
         const lineDiv = document.createElement('div'); lineDiv.className = `mushaf-line font-arabic ${isCentered ? 'center-line' : ''}`;
         (Array.isArray(row.words) ? row.words : []).forEach(w => {
           const idx = flatWords.length, wordText = w.word || ''; flatWords.push({ idx, word: wordText, location: w.location || '' });
@@ -1835,12 +1856,48 @@
         targetSurahStartNo = null;
         linesEl.querySelectorAll('.word-chip').forEach((chip, i) => { chip.classList.toggle('hidden-word', reverseKaraoke && !revealed.has(i) && !peeking.has(i)); chip.classList.toggle('cursor-active', reverseKaraoke && i === cursorIdx); });
       }
-      document.getElementById('meta-page').textContent = `Hal. ${currentPage} / 604`;
-      document.getElementById('progress-label').textContent = `${revealed.size} / ${flatWords.length} kata`;
-      document.getElementById('active-loc').textContent = flatWords[cursorIdx] ? (flatWords[cursorIdx].location || `#${cursorIdx + 1}`) : 'Selesai';
+      const _mp = document.getElementById('meta-page'); if (_mp) _mp.textContent = `Hal. ${currentPage} / 604`;
+      const _pl = document.getElementById('progress-label'); if (_pl) _pl.textContent = `${revealed.size} / ${flatWords.length} kata`;
+      const _al = document.getElementById('active-loc'); if (_al) _al.textContent = flatWords[cursorIdx] ? (flatWords[cursorIdx].location || `#${cursorIdx + 1}`) : 'Selesai';
       prepareActivePageIndex();
       fitMushafLines();
+      syncSurahHeaderVisibility();
       if (typeof updateMjTitle === 'function') updateMjTitle();
+    }
+
+    function isSurahAyah1Revealed(sNo) {
+      if (tilawahMode || !reverseKaraoke) return true;
+      const target = String(sNo || '');
+      if (!target) return true;
+      const ayah1Indices = [];
+      for (let i = 0; i < flatWords.length; i++) {
+        const parts = String(flatWords[i].location || '').split(':');
+        if (parts[0] === target && parts[1] === '1' && !isNonWordToken(flatWords[i].word)) {
+          ayah1Indices.push(i);
+        }
+      }
+      if (!ayah1Indices.length) return true;
+      return ayah1Indices.every(idx => revealed.has(idx));
+    }
+
+    function syncSurahHeaderVisibility() {
+      const headers = document.querySelectorAll('#mushaf-lines .surah-cartouche, #mushaf-lines .basmallah-row');
+      headers.forEach(el => {
+        const sNo = el.dataset.surahNo;
+        const hide = sNo ? !isSurahAyah1Revealed(sNo) : false;
+        el.classList.toggle('surah-hidden-text', hide);
+      });
+      const sel = document.getElementById('surah-select');
+      if (sel && sel.options.length) {
+        for (let i = 0; i < sel.options.length; i++) {
+          const opt = sel.options[i];
+          const orig = opt.dataset.origText || opt.textContent;
+          const sNo = opt.dataset.surahNo;
+          const hideOpt = (i === sel.selectedIndex) && sNo && !isSurahAyah1Revealed(sNo) && document.querySelector(`#mushaf-lines .surah-cartouche[data-surah-no="${sNo}"]`);
+          const nextText = hideOpt ? `• • • (Hal. ${opt.value})` : orig;
+          if (opt.textContent !== nextText) opt.textContent = nextText;
+        }
+      }
     }
 
     function revealCurrent() {
