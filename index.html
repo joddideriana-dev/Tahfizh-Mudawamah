@@ -3376,5 +3376,69 @@ PDF.</p></li>
 <script>
 function openGuide(k){const g=document.getElementById('guide');g.hidden=false;['app','metode','faq'].forEach(x=>document.getElementById('guide-'+x).hidden=x!==k);document.getElementById('guide-title').textContent=k==='app'?'Cara Pakai Aplikasi':k==='faq'?'FAQ':'Panduan Tahfizh Mudawamah';g.scrollTop=0;history.pushState({guide:1},'');}
 </script>
+<style id="mj-full-css">
+/* Layar mushaf statis: ruang panel selalu dipesan, jadi baris tidak bergeser saat di-tap */
+#tab-murajaah:not(.hidden){position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;z-index:20;display:flex;flex-direction:column;margin:0;background:#f8fafc;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
+html[data-theme="dark"] #tab-murajaah:not(.hidden){background:#0f1a17}
+#tab-murajaah>*{margin:0!important}
+#tab-murajaah #mj-topbar{position:relative;top:0;flex:none}
+#tab-murajaah .mj-area{flex:1;min-height:0;padding:0 2px}
+#tab-murajaah .mj-frame{height:100%;border:0;box-shadow:none;background:transparent;padding:2px;border-radius:0}
+#tab-murajaah #mushaf-lines{height:100%;display:flex;flex-direction:column;justify-content:space-around;overflow:hidden;padding:0}
+#tab-murajaah #mushaf-lines>*{flex-shrink:0;margin:0}
+#tab-murajaah #mushaf-lines.few{justify-content:center;gap:10px}
+#tab-murajaah #mushaf-lines .mushaf-line{line-height:1.55;padding:0}
+#tab-murajaah #mj-bottombar{position:relative;left:auto;right:auto;bottom:auto;transform:none;width:100%;flex:none}
+#tab-murajaah #voice-monitor{display:none}
+#tab-murajaah.mj-hide #mj-topbar,#tab-murajaah.mj-hide #mj-bottombar{visibility:hidden}
+.mj-mini{display:none;position:absolute;left:0;right:0;justify-content:space-between;padding:8px 16px;font:600 12px system-ui;color:#64748b;pointer-events:none}
+#tab-murajaah.mj-hide .mj-mini{display:flex}
+#mj-up{display:block;margin:-4px auto 0;min-width:96px;height:28px;font:800 12px system-ui;color:#0d9488}
+#mj-sheet{position:absolute;left:0;right:0;bottom:0;z-index:25;max-height:75%;overflow-y:auto;background:#f1f5f9;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:0 8px 16px;display:none}
+html[data-theme="dark"] #mj-sheet{background:#14241f}
+#mj-sheet.open{display:block}
+#mj-down{position:sticky;top:0;z-index:1;width:100%;height:36px;background:inherit;color:#0d9488;font-weight:800}
+#tab-murajaah~* #sim-quick-card,#sim-quick-card{bottom:calc(var(--mj-bottom-h,5rem) + 4px)}
+</style>
+<script>
+(function () {
+  const sec = document.getElementById('tab-murajaah'), lines = document.getElementById('mushaf-lines'), bar = document.getElementById('mj-bottombar');
+  const frame = lines.closest('.mj-frame'), area = frame.parentElement; area.classList.add('mj-area');
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  // catatan, ayat mirip, dan info juz dipindah ke lembar segitiga
+  const sheet = make('div', { id: 'mj-sheet' }), down = make('button', { id: 'mj-down', type: 'button', textContent: '▼ Tutup' });
+  const below = document.getElementById('session-mistakes-list').closest('#tab-murajaah > div');
+  sheet.append(down, document.getElementById('juz-cycle-banner'), below);
+  const up = make('button', { id: 'mj-up', type: 'button' }); bar.prepend(up);
+  const head = make('div', { className: 'mj-mini' }), foot = make('div', { className: 'mj-mini' });
+  head.style.top = 'env(safe-area-inset-top,0px)'; foot.style.bottom = 'env(safe-area-inset-bottom,0px)';
+  head.append(make('span'), make('span')); foot.append(make('span'), make('span'));
+  sec.append(head, foot, sheet);
+  up.onclick = () => sheet.classList.add('open');
+  down.onclick = () => sheet.classList.remove('open');
+  frame.addEventListener('click', e => {
+    if (e.target.closest('button,a,input,select')) return;
+    if (sheet.classList.contains('open')) return sheet.classList.remove('open');
+    sec.classList.toggle('mj-hide');
+  });
+  const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  setInterval(() => {
+    const sel = document.getElementById('surah-select'), j = JUZ_RANGES.find(r => currentPage >= r.start && currentPage <= r.end);
+    set(head.children[0], (sel.options[sel.selectedIndex]?.text || '').replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, ''));
+    set(head.children[1], 'Juz ' + (j ? j.juz : '-'));
+    set(foot.children[0], micOn ? '🔴 Merekam' : '');
+    set(foot.children[1], String(currentPage));
+    set(up, sessionMistakeItems.length ? '▲ ' + sessionMistakeItems.length : '▲');
+  }, 400);
+  // huruf juga harus muat secara tinggi (15 baris tanpa scroll)
+  const fitWidth = window.fitMushafLines;
+  window.fitMushafLines = function () {
+    fitWidth(); lines.classList.toggle('few', lines.children.length < 12);
+    let fs = parseFloat(lines.style.getPropertyValue('--mushaf-fs')) || 20;
+    while (lines.clientHeight && lines.scrollHeight > lines.clientHeight + 1 && fs > 10) { fs *= 0.97; lines.style.setProperty('--mushaf-fs', fs.toFixed(2) + 'px'); }
+  };
+  new ResizeObserver(() => window.fitMushafLines()).observe(lines);
+})();
+</script>
 </body>
 </html>
