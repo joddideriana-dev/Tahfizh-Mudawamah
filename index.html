@@ -276,14 +276,23 @@
     html[data-theme="dark"] .nav-btn.text-teal-600 { background: rgba(134, 214, 200, 0.12); }
     html[data-theme="dark"] #auth-screen > div { border-color: rgba(185, 138, 36, 0.3); }
 
-    /* Pastikan teks nama surat & basmallah tersembunyi di mode terang maupun gelap */
+    /* Pastikan teks nama surat & basmallah benar-benar tersembunyi di mode terang maupun gelap.
+       Bingkai ornamen .surah-cartouche tetap terlihat kosong agar posisi baris ayat tidak bergeser. */
+    #mushaf-lines .surah-cartouche.surah-hidden-text .surah-text-inner,
     #mushaf-lines .surah-cartouche.surah-hidden-text,
     #mushaf-lines .basmallah-row.surah-hidden-text,
+    html[data-theme="dark"] #mushaf-lines .surah-cartouche.surah-hidden-text .surah-text-inner,
     html[data-theme="dark"] #mushaf-lines .surah-cartouche.surah-hidden-text,
     html[data-theme="dark"] #mushaf-lines .basmallah-row.surah-hidden-text {
       color: transparent !important;
       -webkit-text-fill-color: transparent !important;
       text-shadow: none !important;
+    }
+    #mushaf-lines .surah-cartouche.surah-hidden-text .surah-text-inner,
+    #mushaf-lines .basmallah-row.surah-hidden-text,
+    html[data-theme="dark"] #mushaf-lines .surah-cartouche.surah-hidden-text .surah-text-inner,
+    html[data-theme="dark"] #mushaf-lines .basmallah-row.surah-hidden-text {
+      visibility: hidden !important;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1716,7 +1725,7 @@
       pageStartRevealed = sessionTotalRevealed; pageCounted = false;
       updateSessionMetrics(); renderPage(pageCache[p]);
       const shownSurah = targetSurahNo || parseInt(String(flatWords[0]?.location || '').split(':')[0], 10);
-      if (shownSurah) { shownSurahIdx = shownSurah - 1; document.getElementById('surah-select').selectedIndex = shownSurahIdx; if (typeof updateMjTitle === 'function') updateMjTitle(); }
+      if (shownSurah) { shownSurahIdx = shownSurah - 1; document.getElementById('surah-select').selectedIndex = shownSurahIdx; syncSurahHeaderVisibility(); if (typeof updateMjTitle === 'function') updateMjTitle(); }
       const nextP = p + 1;
       if (nextP <= 604 && !pageCache[nextP]) fetch(`${DATA_DIR}page-${pad3(nextP)}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) pageCache[nextP] = j; }).catch(() => {});
       prepareActivePageIndex();
@@ -1834,7 +1843,11 @@
           const h = document.createElement('div');
           h.className = 'surah-cartouche font-arabic text-base font-bold text-teal-900';
           if (sNo) h.dataset.surahNo = sNo;
-          h.textContent = row.text || `سورة ${row.surah || ''}`;
+          const hText = document.createElement('span');
+          hText.className = 'surah-text-inner';
+          hText.textContent = row.text || `سورة ${row.surah || ''}`;
+          h.appendChild(hText);
+          if (!tilawahMode && reverseKaraoke) h.classList.add('surah-hidden-text');
           linesEl.appendChild(h);
           return;
         }
@@ -1843,6 +1856,7 @@
           b.className = 'basmallah-row font-arabic';
           if (_pendingHeaderSurah) b.dataset.surahNo = _pendingHeaderSurah;
           b.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+          if (!tilawahMode && reverseKaraoke) b.classList.add('surah-hidden-text');
           linesEl.appendChild(b);
           return;
         }
@@ -1901,7 +1915,7 @@
           const opt = sel.options[i];
           const orig = opt.dataset.origText || opt.textContent;
           const sNo = opt.dataset.surahNo;
-          const hideOpt = (i === sel.selectedIndex) && sNo && !isSurahAyah1Revealed(sNo) && document.querySelector(`#mushaf-lines .surah-cartouche[data-surah-no="${sNo}"]`);
+          const hideOpt = (i === sel.selectedIndex) && !tilawahMode && reverseKaraoke && sNo && !isSurahAyah1Revealed(sNo);
           const nextText = hideOpt ? `• • • (Hal. ${opt.value})` : orig;
           if (opt.textContent !== nextText) opt.textContent = nextText;
         }
