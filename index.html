@@ -1497,7 +1497,7 @@
 
     function renderSessionMistakeList() {
       const box = document.getElementById('session-mistakes-list'); if (!box) return;
-      box.innerHTML = sessionMistakeItems.length ? sessionMistakeItems.map((m, i) => `<div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[10px]"><span><b>${m.surah}:${m.ayah}</b> • ${m.type}${m.soft && !m.counted ? ' <i class="text-slate-400">(tidak dihitung salah)</i>' : ''}${m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah || 1})` : ''}</span><button type="button" onclick="removeMistakeItem(${i})" class="text-rose-600 font-bold px-1">×</button></div>`).join('') : '<p class="text-[10px] text-slate-400 italic text-center py-1">Belum ada titik salah/rawan tercatat.</p>';
+      box.innerHTML = sessionMistakeItems.length ? sessionMistakeItems.map((m, i) => `<div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[10px]"><span><b>${m.surah}:${m.ayah}</b> • ${m.type}${m.optIn ? ' <i class="text-slate-400">(belum dihitung)</i>' : (m.soft && !m.counted ? ' <i class="text-slate-400">(tidak dihitung salah)</i>' : '')}${m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah || 1})` : ''}</span><button type="button" onclick="removeMistakeItem(${i})" class="text-rose-600 font-bold px-1">×</button></div>`).join('') : '<p class="text-[10px] text-slate-400 italic text-center py-1">Belum ada titik salah/rawan tercatat.</p>';
     }
 
     function removeMistakeItem(idx) {
@@ -1585,7 +1585,7 @@
 
     async function loadQPC2Page(pageNum, preserveSession = false, targetSurahNo = null) {
       if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
-      targetSurahStartNo = targetSurahNo || null; if (targetSurahNo) activeSurahNo = targetSurahNo;
+      targetSurahStartNo = targetSurahNo || null; if (targetSurahNo) activeSurahNo = targetSurahNo; else if (!preserveSession) activeSurahNo = null;
       const p = Math.max(1, Math.min(604, Number(pageNum) || 1)); currentPage = p;
       document.getElementById('page-input').value = String(p); syncSurahDropdown(p); updateJuzCycleBanner();
       const linesEl = document.getElementById('mushaf-lines');
@@ -1595,8 +1595,10 @@
       }
       revealed.clear(); peeking.clear(); cursorIdx = 0; passDirty = false; lastProgressTs = Date.now();
       episodeCounted = false;
-      if (!preserveSession) { sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; sessionLetters = 0; ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); parkedCount.mistakes = 0; parkedCount.peeks = 0; }
+      if (!preserveSession) { helpSeq++; sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; sessionLetters = 0; ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); parkedCount.mistakes = 0; parkedCount.peeks = 0; }
       updateSessionMetrics(); renderPage(pageCache[p]);
+      const shownSurah = targetSurahNo || parseInt(String(flatWords[0]?.location || '').split(':')[0], 10);
+      if (shownSurah) { document.getElementById('surah-select').selectedIndex = shownSurah - 1; if (typeof updateMjTitle === 'function') updateMjTitle(); }
       const nextP = p + 1;
       if (nextP <= 604 && !pageCache[nextP]) fetch(`${DATA_DIR}page-${pad3(nextP)}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) pageCache[nextP] = j; }).catch(() => {});
       prepareActivePageIndex();
@@ -1818,7 +1820,7 @@
     try { const v = parseInt(localStorage.getItem(STALL_KEY), 10); if (Number.isFinite(v) && v >= 3 && v <= 60) stallSec = v; } catch (_) {}
     try { const v = parseInt(localStorage.getItem(NOADV_KEY), 10); if (Number.isFinite(v) && v >= 10 && v <= 120) noAdvanceSec = v; } catch (_) {}
     try { if (localStorage.getItem(WRONG_BEEP_KEY) === '0') wrongBeepOn = false; } catch (_) {}
-    let stallArmed = false, lastProgressTs = Date.now(), lastSpeechTs = 0, episodeCounted = false, utteranceMatched = false, lastSessionDurationSec = 0;
+    let stallArmed = false, lastProgressTs = Date.now(), lastSpeechTs = 0, episodeCounted = false, noAdvNoted = false, sttDownAt = 0, helpSeq = 0, utteranceMatched = false, lastSessionDurationSec = 0;
 
     function setStallSec(v) {
       const n = Math.max(3, Math.min(60, parseInt(v, 10) || 8)); stallSec = n;
@@ -1844,7 +1846,7 @@
     }
 
     function isReviewPillar(p) { return p === 'Mutqin' || p === 'Ulang 7 Hari'; }
-    function markActivity() { const t = Date.now(); lastProgressTs = t; lastSpeechTs = t; episodeCounted = false; stallArmed = true; }   // kursor maju / mundur lisan / bantuan
+    function markActivity() { const t = Date.now(); lastProgressTs = t; lastSpeechTs = t; episodeCounted = false; noAdvNoted = false; stallArmed = true; }   // kursor maju / mundur lisan / bantuan
     function markProgress() { markActivity(); }
     function markSpeech() { lastSpeechTs = Date.now(); stallArmed = true; }   // ada ucapan berhuruf Arab (walau belum cocok)
     function resetStallClock() { const t = Date.now(); lastProgressTs = t; lastSpeechTs = t; }   // setelah mic dijeda lalu lanjut
@@ -1858,18 +1860,27 @@
       updateSessionMetrics(); renderSessionMistakeList();
     }
     function stallTick() {
-      if (!stallArmed || episodeCounted || !stallEligible() || cursorIdx >= flatWords.length) return;
+      if (sttDownAt || !stallArmed || episodeCounted || !stallEligible() || cursorIdx >= flatWords.length) return;
       const now = Date.now(), quietFor = now - Math.max(lastSpeechTs, lastProgressTs);
       if (quietFor >= stallSec * 1000) { autoCountMistake(`Mandeg (diam ${stallSec} dtk)`); return; }
-      if (now - lastProgressTs >= noAdvanceSec * 1000) autoCountMistake(`Tidak maju (${noAdvanceSec} dtk)`);
+      if (now - lastProgressTs >= noAdvanceSec * 1000) {
+        if (!isReviewPillar(sessionPillar)) { autoCountMistake(`Tidak maju (${noAdvanceSec} dtk)`); return; }
+        if (noAdvNoted) return;
+        noAdvNoted = true; playWrongBeep(); simSuggest();
+        const { surah, ayah } = getCurrentSurahAndAyah();
+        sessionMistakeItems.push({ surah, ayah, type: `Tidak maju (${noAdvanceSec} dtk)`, counted: false, optIn: true, auto: true });
+        renderSessionMistakeList();
+      }
     }
     function countHelpMistake(type) {   // Intip / Buka: dihitung salah per klik (hanya Mutqin & Ulang 7 Hari)
       passDirty = true; ziyadahDirtyPages.add(currentPage);
+      const wordKey = `${helpSeq}|${currentPage}|${sessionRepeat}|${cursorIdx}`, prev = sessionMistakeItems.find(m => !m.logId && m.wordKey === wordKey);
+      if (prev) { if (!prev.type.includes(type)) prev.type += ` + ${type}`; markActivity(); renderSessionMistakeList(); return; }   // kata yang sama: 1 salah
       const { surah, ayah } = getCurrentSurahAndAyah();
-      sessionMistakes++; if (micOn) playWrongBeep(); simSuggest(); sessionMistakeItems.push({ surah, ayah, type, counted: true, auto: true });
+      sessionMistakes++; if (micOn) playWrongBeep(); simSuggest(); sessionMistakeItems.push({ surah, ayah, type, counted: true, auto: true, wordKey });
       markActivity(); updateSessionMetrics(); renderSessionMistakeList();
     }
-    function stallReset() { stallArmed = false; episodeCounted = false; utteranceMatched = false; lastSpeechTs = 0; }
+    function stallReset() { stallArmed = false; episodeCounted = false; utteranceMatched = false; lastSpeechTs = 0; noAdvNoted = false; sttDownAt = 0; }
     function registerWrongReading() { stallArmed = true; playWrongBeep(); simSuggest(); }   // salah tebak: hanya bip, tidak dihitung salah
 
     /* Mundur lisan: ucapan cocok (>=2 kata berurutan) dengan kata di belakang kursor (maks. 4 ayat / 120 kata, halaman yang sama) */
@@ -1889,7 +1900,7 @@
       return false;
     }
     function mistakeDetailForCommit() {
-      const items = sessionMistakeItems.filter(m => !m.logId); if (!items.length) return '';
+      const items = sessionMistakeItems.filter(m => !m.logId && !m.optIn); if (!items.length) return '';
       return ' | Titik: ' + items.map(m => `${m.surah}:${m.ayah} [${m.type}${m.soft && !m.counted ? ', tidak dihitung' : ''}]`).join('; ');
     }
 
@@ -1955,7 +1966,7 @@
         let micRestartCount = 0;
         const startRecognitionInstance = () => {
           const rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = STT_CONTINUOUS; rec.interimResults = true; try { rec.maxAlternatives = 5; } catch (_) {} sttResIdx = -1;
-          rec.onstart = () => { micOn = true; btn.textContent = '⏹️ Stop'; st.textContent = 'Mendengarkan (ar-SA)...'; };
+          rec.onstart = () => { if (sttDownAt) { const gap = Date.now() - sttDownAt; lastProgressTs += gap; if (lastSpeechTs) lastSpeechTs += gap; sttDownAt = 0; } micOn = true; btn.textContent = '⏹️ Stop'; st.textContent = 'Mendengarkan (ar-SA)...'; };
           rec.onresult = (e) => {
             for (let i = e.resultIndex; i < e.results.length; i++) {
               if (i !== sttResIdx) { sttResIdx = i; lastInterimWordsCount = 0; utteranceMatched = false; }   // ucapan baru
@@ -1970,7 +1981,7 @@
           };
           rec.onend = () => {
             if (micPausedForModal) return;
-            if (micOn && !micStopRequested) { micRestartCount++; lastInterimWordsCount = 0; utteranceMatched = false; setTimeout(() => { if (micOn && !micStopRequested && !micPausedForModal) { try { startRecognitionInstance(); } catch (_) {} } }, micRestartCount > 40 ? 300 : 40); return; }
+            if (micOn && !micStopRequested) { sttDownAt = sttDownAt || Date.now(); micRestartCount++; lastInterimWordsCount = 0; utteranceMatched = false; setTimeout(() => { if (micOn && !micStopRequested && !micPausedForModal) { try { startRecognitionInstance(); } catch (_) {} } }, micRestartCount > 40 ? 300 : 40); return; }
             if (micOn) { micOn = false; btn.textContent = '🎙️ Mic'; st.textContent = 'Mic berhenti'; playUnexpectedMicDisconnectBeep(); autoSaveSessionIfNeeded('disconnect'); }
           };
           recognition = rec; rec.start();
@@ -1983,11 +1994,11 @@
       releaseScreenWakeLock(); stopMicTimer(true); const st = document.getElementById('stt-status');
       if (!currentUser || !hasUnsavedProgress || (sessionTotalRevealed < 3 && sessionPagesCompleted === 0)) { if (st && reason !== 'error') st.textContent = 'Mic OFF'; return; }
       await Promise.race([simBusy, new Promise(r => setTimeout(r, 3000))]); simHideCard();
-      if (reason === 'stop' && isReviewPillar(sessionPillar) && sessionMistakeItems.some(m => !m.logId)) { if (st) st.textContent = 'Menunggu konfirmasi catatan...'; openSaveConfirm(); return; }
+      if (['stop', 'error', 'disconnect'].includes(reason) && isReviewPillar(sessionPillar) && sessionMistakeItems.some(m => !m.logId)) { scReason = reason; if (st) st.textContent = 'Menunggu konfirmasi catatan...'; openSaveConfirm(); return; }
       await finishSessionSave(reason);
     }
     async function finishSessionSave(reason) {
-      const st = document.getElementById('stt-status'), items = sessionMistakeItems.filter(m => !m.logId).map(m => ({ ...m })), dur = lastSessionDurationSec;
+      const st = document.getElementById('stt-status'), items = sessionMistakeItems.filter(m => !m.logId && !m.optIn).map(m => ({ ...m })), dur = lastSessionDurationSec;
       const res = await commitMurajaahToCloud(true);
       if (st) st.textContent = res ? 'Tersimpan otomatis ke Cloud' : 'Mic OFF';
       // popup ringkasan AI: hanya stop manual, Mutqin / Ulang 7 Hari, minimal 1/2 halaman
@@ -1995,15 +2006,15 @@
     }
 
     /* ===== Konfirmasi catatan sebelum dikirim ke cloud (centang = disimpan) ===== */
-    let scItems = [];
+    let scItems = [], scReason = 'stop';
     function openSaveConfirm() {
       scItems = sessionMistakeItems.filter(m => !m.logId);
-      document.getElementById('sc-list').innerHTML = scItems.map((m, i) => `<label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] text-slate-700"><input type="checkbox" class="sc-chk w-4 h-4 shrink-0" data-i="${i}" checked onchange="scUpdateSummary()"><span class="flex-1 min-w-0"><b>${escHtml(m.surah)}:${escHtml(m.ayah)}</b> • ${escHtml(m.type)}${m.soft && !m.counted ? ' <i class="text-slate-400">(tidak dihitung salah)</i>' : ''}${simSelectHtml(m, i)}</span></label>`).join('');
+      document.getElementById('sc-list').innerHTML = scItems.map((m, i) => `<label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] text-slate-700"><input type="checkbox" class="sc-chk w-4 h-4 shrink-0" data-i="${i}" ${m.optIn ? '' : 'checked'} onchange="scUpdateSummary()"><span class="flex-1 min-w-0"><b>${escHtml(m.surah)}:${escHtml(m.ayah)}</b> • ${escHtml(m.type)}${m.optIn ? ' <i class="text-slate-400">(centang jika memang lupa)</i>' : (m.soft && !m.counted ? ' <i class="text-slate-400">(tidak dihitung salah)</i>' : '')}${simSelectHtml(m, i)}</span></label>`).join('');
       scUpdateSummary(); document.getElementById('save-confirm-modal').classList.remove('hidden');
     }
     function scUpdateSummary() {
       const checks = Array.from(document.querySelectorAll('#sc-list .sc-chk')), off = checks.filter(c => !c.checked);
-      const offCounted = off.filter(c => scItems[+c.dataset.i]?.counted).length, finalMist = Math.max(0, sessionMistakes - offCounted);
+      const offCounted = off.filter(c => scItems[+c.dataset.i]?.counted).length, finalMist = Math.max(0, sessionMistakes - offCounted) + checks.filter(c => c.checked && scItems[+c.dataset.i]?.optIn).length;
       const q = finalMist <= 2 ? '🟢 Hijau' : (finalMist <= 5 ? '🟡 Kuning' : '🔴 Merah');
       document.getElementById('sc-summary').textContent = `${checks.length - off.length} dari ${checks.length} catatan disimpan • Dihitung salah: ${finalMist} • Perkiraan: ${q}`;
     }
@@ -2011,14 +2022,14 @@
       const btn = document.getElementById('sc-save'); if (btn.disabled) return; btn.disabled = true;
       try {
         document.querySelectorAll('#sc-list .sc-chk').forEach(c => {
-          if (c.checked) return;
+          if (c.checked) { const it = scItems[+c.dataset.i]; if (it && it.optIn) { it.optIn = false; it.counted = true; sessionMistakes++; } return; }
           const m = scItems[+c.dataset.i], idx = sessionMistakeItems.indexOf(m);
           if (idx >= 0) sessionMistakeItems.splice(idx, 1);
           if (m && m.counted && sessionMistakes > 0) sessionMistakes--;
         });
         updateSessionMetrics(); renderSessionMistakeList();
         document.getElementById('save-confirm-modal').classList.add('hidden');
-        await finishSessionSave('stop');
+        await finishSessionSave(scReason);
       } finally { btn.disabled = false; }
     }
 
@@ -2857,10 +2868,9 @@ suara. Selama mikrofon aktif, layar HP dijaga agar tidak mati otomatis.
 Saat bacaan selesai di akhir halaman, aplikasi otomatis berpindah ke
 halaman berikutnya.</p></li>
 <li><p><strong>Intip:</strong> Menampilkan sementara 1 kata target
-selama ±2,5 detik. Setiap klik dihitung sebagai bantuan/salah.</p></li>
+selama ±2,5 detik. Dihitung salah; Intip lalu Buka pada kata yang sama dihitung 1 salah.</p></li>
 <li><p><strong>Buka:</strong> Membuka permanen 1 kata target saat Anda
-lupa (aktif di mode sembunyi) dan dihitung sebagai salah per
-klik.</p></li>
+lupa (aktif di mode sembunyi) dan dihitung 1 salah per kata.</p></li>
 <li><p><strong>Ulangi:</strong> Mengulang halaman dari awal. Di pilar
 Ulang 7 Hari dan Mutqin, ini dicatat sebagai pengulangan halaman tetapi
 tidak dihitung sebagai kesalahan.</p></li>
@@ -2875,7 +2885,7 @@ bersuara melewati batas ini, sistem otomatis mencatat kesalahan
 Mandeg.</p></li>
 <li><p><strong>Tidak maju (default 20 detik):</strong> Jika Anda terus
 membaca namun kursor ayat tidak maju selama durasi ini, sistem otomatis
-mencatat kesalahan Tidak maju.</p></li>
+mencatat Tidak maju. Di pilar Ulang 7 Hari dan Mutqin, catatan ini belum dihitung salah kecuali Anda mencentangnya saat konfirmasi.</p></li>
 <li><p><strong>Bip saat salah:</strong> Mengaktifkan bunyi peringatan
 singkat saat bacaan meleset atau mandeg. Volume smartphone mode aktif
 bukan silent.</p></li>
@@ -2937,8 +2947,7 @@ SAH apabila tuntas 1 juz penuh.</td>
 </table>
 <p><strong>5. Fitur Pendamping Cerdas</strong></p>
 <ul>
-<li><p><strong>Konfirmasi Catatan Sebelum Simpan:</strong> Saat menekan
-Stop pada sesi <strong>Ulang 7 Hari</strong> atau
+<li><p><strong>Konfirmasi Catatan Sebelum Simpan:</strong> Saat mic dimatikan atau terputus pada sesi <strong>Ulang 7 Hari</strong> atau
 <strong>Mutqin</strong> yang memiliki catatan salah, akan muncul jendela
 konfirmasi. Hapus centang pada catatan yang menurut Anda sebenarnya
 benar (misalnya suara tidak tertangkap jelas oleh mic) agar tidak
@@ -3031,9 +3040,9 @@ PDF.</p></li>
 <p><strong>A:</strong> Sesi parsial (belum tuntas 1 juz) tetap disimpan di database sebagai 'cicilan' dengan toleransi lintas hari maksimal 1 hari. Setoran baru dihitung sebagai Setor Mutqin SAH apabila telah menuntaskan 1 juz penuh (20 halaman, atau sesuai rentang halaman juz tersebut).</p></div>
 <div style="border:1px solid #cbd5e1;border-radius:12px;padding:4px 12px;margin:10px 0"><p><strong>Q18. Apakah mengulang ayat ke belakang atau menekan tombol 'Ulangi' dihitung salah?</strong></p>
 <p><strong>A:</strong> Tidak. Mengulang bacaan ke belakang (mundur lisan maksimal 4 ayat / 120 kata ke belakang) tidak dihitung salah dan otomatis mereset timer diam. Tombol Ulangi juga hanya mencatat pengulangan halaman tanpa menambah jumlah kesalahan.</p>
-<p><strong>• Yang dihitung salah:</strong> Menekan tombol Intip atau Buka (per klik), berhenti diam melewati batas waktu (default 8 detik), serta terus membaca namun kursor tidak maju (default 20 detik).</p></div>
+<p><strong>• Yang dihitung salah:</strong> Menekan Intip atau Buka (1 salah per kata) dan berhenti diam melewati batas waktu (default 8 detik). Tidak maju (default 20 detik) baru dihitung jika Anda mencentangnya saat konfirmasi.</p></div>
 <div style="border:1px solid #cbd5e1;border-radius:12px;padding:4px 12px;margin:10px 0"><p><strong>Q19. Apa fungsi jendela konfirmasi catatan sebelum simpan saat menekan Stop?</strong></p>
-<p><strong>A:</strong> Pada sesi Ulang 7 Hari dan Mutqin yang memiliki catatan salah, aplikasi menampilkan jendela konfirmasi sebelum data dikirim ke cloud. Hapus centang pada catatan yang sebenarnya benar (misalnya suara tidak tertangkap jelas oleh mic) agar tidak mengurangi penilaian kualitas Anda.</p></div>
+<p><strong>A:</strong> Pada sesi Ulang 7 Hari dan Mutqin yang memiliki catatan salah, aplikasi menampilkan jendela konfirmasi sebelum data dikirim ke cloud. Hapus centang pada catatan yang sebenarnya benar (misalnya suara tidak tertangkap jelas oleh mic) agar tidak mengurangi penilaian kualitas Anda. Catatan Tidak maju tidak tercentang; centang jika memang lupa.</p></div>
 <div style="border:1px solid #cbd5e1;border-radius:12px;padding:4px 12px;margin:10px 0"><p><strong>Q20. Bagaimana jika ada halaman tertentu yang sering lupa atau tertukar (ayat mirip)?</strong></p>
 <p><strong>A:</strong> Gunakan fitur Cari Ayat Mirip dari Hafalan (Mutasyabihat) di bawah mushaf untuk membandingkan ayat dengan seluruh hafalan Anda (Mutqin, Ulang 7 Hari, dan Ziyadah). Kata yang sama ditandai hijau dan kata berbeda ditandai merah, lengkap dengan lanjutan ayat dan opsi penjelasan AI. Ulangi halaman lemah tersebut tanpa menggantikan kewajiban muraja'ah 1 juz penuh.</p></div>
 <div style="border:1px solid #cbd5e1;border-radius:12px;padding:4px 12px;margin:10px 0"><p><strong>Q21. Browser dan format nomor HP apa yang didukung untuk masuk (login)?</strong></p>
@@ -3078,7 +3087,7 @@ PDF.</p></li>
 </tr>
 <tr class="odd">
 <td><strong>Sensitivitas Mic &amp; Salah</strong></td>
-<td>Default batas diam 8 dtk &amp; tidak maju 20 dtk; mundur lisan (≤4 ayat / 120 kata) &amp; Ulangi tidak dihitung salah.</td>
+<td>Default batas diam 8 dtk &amp; tidak maju 20 dtk (tidak maju dihitung hanya bila dicentang); mundur lisan (≤4 ayat / 120 kata) &amp; Ulangi tidak dihitung salah.</td>
 </tr>
 </tbody>
 </table>
