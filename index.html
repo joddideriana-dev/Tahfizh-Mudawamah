@@ -1919,7 +1919,7 @@
         }
       }
       if (!ayah1Indices.length) return flatWords.some(w => String(w.location || '').split(':')[0] === target);
-      return ayah1Indices.every(idx => revealed.has(idx));
+      return ayah1Indices.slice(0, 3).every(idx => revealed.has(idx));   // cukup 3 kata pertama (atau seluruh ayat bila lebih pendek)
     }
 
     function syncSurahHeaderVisibility() {
