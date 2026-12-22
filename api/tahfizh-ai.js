@@ -71,7 +71,7 @@ export default async function handler(req, res) {
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
               body: JSON.stringify({
                 model,
-                temperature: 0.2,
+                temperature: opts.temperature ?? 0.2,
                 messages: [
                   { role: "system", content: systemPrompt },
                   { role: "user", content: prompt },
@@ -223,7 +223,29 @@ export default async function handler(req, res) {
         "Boleh menyebut Self-Test (tutup mushaf, baca 1 juz, tandai ragu tanpa buru-buru membuka mushaf, cek setelahnya) bila relevan."
       ];
 
-      const sysSum = rulesCommon.concat(isMutqinPillar ? rulesMutqin : rulesUlang).join(" ");
+      // ---- Variasi bahasa: gaya dipilih acak tiap sesi; isi aturan Mudawamah tidak berubah ----
+      const acak = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const gayaBahasa = [
+        "Variasi hanya pada GAYA BAHASA; angka, aturan, dan fakta sesi tetap persis.",
+        "Gaya sesi ini: " + acak([
+          "seperti ustadz pembimbing yang tenang dan kebapakan.",
+          "seperti teman setoran yang akrab namun tetap santun.",
+          "lugas dan ringkas, langsung ke hal yang perlu dibenahi.",
+          "penuh apresiasi, mulai dari hal yang sudah berjalan baik menurut data.",
+          "reflektif, mengajak santri menengok kembali bacaannya.",
+        ]),
+        "Sudut motivasi: " + acak([
+          "istiqamah sedikit demi sedikit.",
+          "syukur atas kesempatan membersamai Al-Qur'an hari ini.",
+          "lupa itu wajar dan menjadi alasan untuk kembali mengulang.",
+          "adab dan kehadiran hati saat membaca.",
+          "kesabaran dalam menjaga hafalan.",
+        ]),
+        "Variasikan kalimat pembuka dan susunan kalimat; hindari pembuka klise seperti 'Alhamdulillah, Anda telah'.",
+        "Jangan mengutip ayat atau hadits.",
+        "Bila ada ringkasanSebelumnya, itu hanya pembanding: jangan mengulang pembuka, frasa, atau motivasinya, dan jangan mengambil datanya.",
+      ];
+      const sysSum = rulesCommon.concat(isMutqinPillar ? rulesMutqin : rulesUlang, gayaBahasa).join(" ");
       const usrSum = JSON.stringify({
         pilar: body.pillar,
         juz: body.juz,
@@ -238,13 +260,14 @@ export default async function handler(req, res) {
         siklusJuz: isMutqinPillar ? null : (body.juzCycle || null),
         cicilan: body.cicilan || null,
         titikCatatan: body.mistakes || [],
+        ringkasanSebelumnya: body.ringkasanSebelumnya || null,
         panduanSesi: isMutqinPillar
           ? { totalJuzMutqin: nMutqin, jatahMutqinPerHari: jatahMutqin, tempoBaca }
           : { hariKe, fokusHariIni: fokusHari, tempoBaca },
       });
       const rawSum =
         (await callGemini(usrSum, sysSum, { json: true })) ||
-        (await callGroq(usrSum, sysSum, { json: true }));
+        (await callGroq(usrSum, sysSum, { json: true, temperature: 0.7 }));
       if (!rawSum) {
         console.error("[tahfizh-ai] ringkasan gagal:", errors.join(" | "));
         return res.status(503).json({ error: "AI tidak tersedia", detail: errors.join(" | ") });
