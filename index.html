@@ -85,9 +85,10 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: calc(100dvh - var(--mj-top-h, 88px) - var(--mj-bottom-h, 138px) - 22px);
+      gap: 0;
+      min-height: calc(100dvh - var(--mj-top-h, 88px) - var(--mj-bottom-h, 138px) - 20px);
     }
-    .mj-frame .mushaf-line { line-height: 1.85; padding: 0.06rem 0; column-gap: calc(var(--mushaf-fs, 18px) * 0.055); }
+    .mj-frame .mushaf-line { line-height: 2.2; padding: 0.14rem 0; column-gap: calc(var(--mushaf-fs, 18px) * 0.05); }
     .mj-frame .word-chip { padding: 0 0.5px; }
     #menu-page .nav-btn { padding: 0.75rem 0.875rem; }
     #menu-page .nav-btn.text-teal-600 { background: rgba(30,110,99,0.1); border-color: rgba(30,110,99,0.35); }
@@ -404,7 +405,7 @@
           
           <div class="px-0.5 pt-1">
           <div class="mushaf-frame mj-frame px-1 py-1.5 space-y-0.5">
-            <div id="mushaf-lines" class="font-arabic space-y-0.5 py-0.5" dir="rtl"></div>
+            <div id="mushaf-lines" class="font-arabic py-0.5" dir="rtl"></div>
             <div id="mutqin-lock" class="hidden absolute inset-0 z-20 flex-col items-center justify-center text-center p-5 gap-2 rounded-[inherit]" style="background:color-mix(in srgb, var(--paper) 95%, transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:var(--mushaf-ink)">
               <div class="text-3xl">🔒</div>
               <p id="mutqin-lock-title" class="text-[13px] font-extrabold">Juz belum Mutqin</p>
