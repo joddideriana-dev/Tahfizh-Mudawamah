@@ -837,13 +837,13 @@
 
     const JUZ_RANGES = Array.from({ length: 30 }, (_, i) => {
       const juz = i + 1;
-      const start = (juz - 1) * 20 + 1;
-      const end = juz === 30 ? 604 : juz * 20;
+      const start = juz === 1 ? 1 : (juz - 1) * 20 + 2;
+      const end = juz === 30 ? 604 : juz * 20 + 1;
       return { juz, start, end };
     });
 
     function getJuzRange(juz) { return JUZ_RANGES.find(r => r.juz === Number(juz)) || { juz: 1, start: 1, end: 20 }; }
-    function getJuzFromPage(page) { const p = Math.max(1, Math.min(604, Number(page) || 1)); return Math.min(30, Math.max(1, Math.ceil(p / 20))); }
+    function getJuzFromPage(page) { const p = Math.max(1, Math.min(604, Number(page) || 1)); return Math.min(30, Math.max(1, Math.ceil((p - 1) / 20))); }
     function dayKeyLocal(dateInput = new Date()) { const d = new Date(dateInput); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
     function dayDiffLocal(aKey, bKey) {
       const [ay, am, ad] = String(aKey).split('-').map(Number);
@@ -888,50 +888,49 @@
       });
       const map = { u: {}, m: {} };
       Object.keys(buckets).forEach(k => {
-        const [g, jz] = k.split(':'), juz = Number(jz), range = getJuzRange(juz), total = range.end - range.start + 1;
-        const arr = buckets[k].slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-        let started = null, covered = new Set(); const rounds = [];
-        arr.forEach(l => {
-          const day = dayKeyLocal(l.created_at);
-          if (started && covered.size > 0 && dayDiffLocal(started, day) > 1) { started = null; covered = new Set(); }   // lewat toleransi 1 hari
-          if (isLegacyWholeJuzLog(l)) { rounds.push({ day, quality: l.quality || 'Merah', mistakesCount: Number(l.mistakes_count || 0), ts: new Date(l.created_at).getTime() }); started = null; covered = new Set(); return; }   // log model lama = 1 juz penuh
-          if (!started) started = day;
-          const ps = Number(l.page_start || l.page || range.start), pe = Number(l.page_end || ps);
-          const pFrom = Math.max(range.start, Math.min(range.end, ps)), pTo = Math.max(range.start, Math.min(range.end, pe || pFrom));
-          for (let p = Math.min(pFrom, pTo); p <= Math.max(pFrom, pTo); p++) covered.add(p);
-          if (covered.size >= total) { rounds.push({ day, quality: l.quality || 'Merah', mistakesCount: Number(l.mistakes_count || 0), ts: new Date(l.created_at).getTime() }); started = null; covered = new Set(); }
-        });
-        if (started && covered.size > 0 && dayDiffLocal(started, dayKeyLocal()) > 1) { started = null; covered = new Set(); }   // cicilan cloud yang sudah kedaluwarsa
-        map[g][juz] = { startedDay: started, coveredPages: Array.from(covered).sort((a, b) => a - b), completedRounds: rounds };
+        const [g, jz] = k.split(':'), juz = Number(jz), r = replayJuz(buckets[k], juz);
+        const rounds = r.done.map(l => ({ day: dayKeyLocal(l.created_at), quality: l.quality || 'Merah', mistakesCount: Number(l.mistakes_count || 0), ts: new Date(l.created_at).getTime() }));
+        map[g][juz] = { startedDay: r.started, coveredPages: Array.from(r.covered).sort((a, b) => a - b), completedRounds: rounds };
       });
       _cycleReplayCache = { ref: logs, len: logs.length, map };
       return map;
     }
     /* ===== [FIX] Setor Mutqin SAH = log Mutqin yang MENUNTASKAN 1 juz penuh (semua halaman juz, toleransi 1 hari).
        Sesi parsial tetap tersimpan sebagai "cicilan" tetapi TIDAK dihitung sebagai Setor Mutqin / juz Mutqin / putaran. ===== */
-    function replayMutqinLogs(logs) {
-      const byJuz = {};
-      (logs || []).forEach(l => { if (!l || !l.juz || !l.created_at || (l.pillar !== 'Mutqin' && l.pillar !== 'Hafizh Mutqin')) return; (byJuz[Number(l.juz)] = byJuz[Number(l.juz)] || []).push(l); });
-      const completing = new Set(), perJuz = {};
+    /* Setoran baru: hanya halaman "Tuntas hal". Setoran lama: rentang halaman & batas juz lama (20 hal). */
+    function replayJuz(list, juz) {
+      const range = getJuzRange(juz), total = range.end - range.start + 1, oS = (juz - 1) * 20 + 1, oE = juz === 30 ? 604 : juz * 20;
+      let started = null, covered = new Set(), old = new Set(); const done = [];
+      const clear = () => { started = null; covered = new Set(); old = new Set(); };
+      list.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).forEach(l => {
+        const day = dayKeyLocal(l.created_at);
+        if (started && dayDiffLocal(started, day) > 1) clear();
+        if (isLegacyWholeJuzLog(l)) { done.push(l); clear(); return; }
+        const m = String(l.notes || '').match(/Tuntas hal: ([\d,]+|-)/);
+        const ps = Number(l.page_start || l.page || range.start), pe = Number(l.page_end || ps);
+        let pages = [];
+        if (m) pages = m[1] === '-' ? [] : m[1].split(',').map(Number);
+        else for (let p = Math.min(ps, pe); p <= Math.max(ps, pe); p++) { pages.push(p); if (p >= oS && p <= oE) old.add(p); }
+        const inJuz = pages.filter(p => p >= range.start && p <= range.end);
+        if (!inJuz.length && !old.size) return;
+        if (!started) started = day;
+        inJuz.forEach(p => covered.add(p));
+        if (covered.size >= total || old.size >= oE - oS + 1) { done.push(l); clear(); }
+      });
+      if (started && dayDiffLocal(started, dayKeyLocal()) > 1) clear();
+      return { done, covered, started, total };
+    }
+    function replayPillar(logs, pillars) {
+      const byJuz = {}, completing = new Set(), perJuz = {};
+      (logs || []).forEach(l => { if (l && l.juz && l.created_at && pillars.includes(l.pillar)) (byJuz[Number(l.juz)] = byJuz[Number(l.juz)] || []).push(l); });
       Object.keys(byJuz).forEach(k => {
-        const juz = Number(k), range = getJuzRange(juz), total = range.end - range.start + 1;
-        const arr = byJuz[k].slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-        let started = null, covered = new Set(), rounds = 0, lastDone = null;
-        arr.forEach(l => {
-          const day = dayKeyLocal(l.created_at);
-          if (started && covered.size > 0 && dayDiffLocal(started, day) > 1) { started = null; covered = new Set(); }
-          if (isLegacyWholeJuzLog(l)) { completing.add(l); rounds++; lastDone = l; started = null; covered = new Set(); return; }   // log model lama = 1 juz penuh
-          if (!started) started = day;
-          const ps = Number(l.page_start || l.page || range.start), pe = Number(l.page_end || ps);
-          const pFrom = Math.max(range.start, Math.min(range.end, ps)), pTo = Math.max(range.start, Math.min(range.end, pe || pFrom));
-          for (let q = Math.min(pFrom, pTo); q <= Math.max(pFrom, pTo); q++) covered.add(q);
-          if (covered.size >= total) { completing.add(l); rounds++; lastDone = l; started = null; covered = new Set(); }
-        });
-        if (started && covered.size > 0 && dayDiffLocal(started, dayKeyLocal()) > 1) { started = null; covered = new Set(); }
-        perJuz[juz] = { rounds, lastDone, partialPages: covered.size, totalPages: total, startedDay: started };
+        const r = replayJuz(byJuz[k], Number(k));
+        r.done.forEach(l => completing.add(l));
+        perJuz[k] = { rounds: r.done.length, lastDone: r.done[r.done.length - 1] || null, partialPages: r.covered.size, totalPages: r.total, startedDay: r.started };
       });
       return { completing, perJuz };
     }
+    function replayMutqinLogs(logs) { return replayPillar(logs, ['Mutqin', 'Hafizh Mutqin']); }
     let _mqReplayCache = { ref: null, len: -1, val: null };
     function getMutqinReplay() {
       const logs = Array.isArray(userLogs) ? userLogs : [];
@@ -940,32 +939,7 @@
     }
     function isValidMutqinLog(l) { return getMutqinReplay().completing.has(l); }
 
-    function replayUlang7Logs(logs) {
-      const byJuz = {};
-      (logs || []).forEach(l => {
-        if (!l || !l.juz || !l.created_at || l.pillar !== 'Ulang 7 Hari') return;
-        (byJuz[Number(l.juz)] = byJuz[Number(l.juz)] || []).push(l);
-      });
-      const completing = new Set(), perJuz = {};
-      Object.keys(byJuz).forEach(k => {
-        const juz = Number(k), range = getJuzRange(juz), total = range.end - range.start + 1;
-        const arr = byJuz[k].slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-        let started = null, covered = new Set(), rounds = 0, lastDone = null;
-        arr.forEach(l => {
-          const day = dayKeyLocal(l.created_at);
-          if (started && covered.size > 0 && dayDiffLocal(started, day) > 1) { started = null; covered = new Set(); }
-          if (isLegacyWholeJuzLog(l)) { completing.add(l); rounds++; lastDone = l; started = null; covered = new Set(); return; }
-          if (!started) started = day;
-          const ps = Number(l.page_start || l.page || range.start), pe = Number(l.page_end || ps);
-          const pFrom = Math.max(range.start, Math.min(range.end, ps)), pTo = Math.max(range.start, Math.min(range.end, pe || pFrom));
-          for (let q = Math.min(pFrom, pTo); q <= Math.max(pFrom, pTo); q++) covered.add(q);
-          if (covered.size >= total) { completing.add(l); rounds++; lastDone = l; started = null; covered = new Set(); }
-        });
-        if (started && covered.size > 0 && dayDiffLocal(started, dayKeyLocal()) > 1) { started = null; covered = new Set(); }
-        perJuz[juz] = { rounds, lastDone, partialPages: covered.size, totalPages: total, startedDay: started };
-      });
-      return { completing, perJuz };
-    }
+    function replayUlang7Logs(logs) { return replayPillar(logs, ['Ulang 7 Hari']); }
     let _u7ReplayCache = { ref: null, len: -1, val: null };
     function getUlang7Replay() {
       const logs = Array.isArray(userLogs) ? userLogs : [];
@@ -1005,15 +979,15 @@
       return null;
     }
 
-    function recordJuzCoverage(juz, pageStart, pageEnd, quality, mistakesCount, atDate = new Date(), group) {
+    function recordJuzCoverage(juz, pageStart, pageEnd, quality, mistakesCount, atDate = new Date(), group, pages) {
       const g = group || currentCycleGroup(), range = getJuzRange(juz), today = dayKeyLocal(atDate);
       const resetNotice = checkAndExpireJuzCycleIfNeeded(juz, today, g);
       let state = loadGroupCycle(juz, g);
-      if (!state.startedDay) state.startedDay = today;
+      if (!state.startedDay && (!pages || pages.length)) state.startedDay = today;
       const pFrom = Math.max(range.start, Math.min(range.end, Number(pageStart) || range.start));
       const pTo = Math.max(range.start, Math.min(range.end, Number(pageEnd) || pFrom));
       const pageSet = new Set(state.coveredPages);
-      for (let p = Math.min(pFrom, pTo); p <= Math.max(pFrom, pTo); p++) pageSet.add(p);
+      if (pages) pages.forEach(p => pageSet.add(p)); else for (let p = Math.min(pFrom, pTo); p <= Math.max(pFrom, pTo); p++) pageSet.add(p);
       state.coveredPages = Array.from(pageSet).sort((a, b) => a - b);
       const totalJuzPages = range.end - range.start + 1;
       let roundCompleted = false;
@@ -1058,6 +1032,7 @@
     }
 
     function updateJuzCycleBanner() {
+      if (tilawahMode) return document.getElementById('juz-cycle-banner')?.classList.add('hidden');
       const banner = document.getElementById('juz-cycle-banner'); if (!banner) return;
       updateMutqinLock();
       if (sessionPillar === 'Ziyadah') { banner.classList.add('hidden'); return; }
@@ -1085,13 +1060,13 @@
     function updateMutqinLock() {
       const el = document.getElementById('mutqin-lock'); if (!el) return;
       const juz = getJuzFromPage(currentPage);
-      const g = sessionPillar === 'Mutqin' ? getMutqinGateInfo(juz) : { ok: true, list: [] };
-      mutqinLocked = sessionPillar === 'Mutqin' && !g.ok;
+      const g = sessionPillar === 'Mutqin' && !tilawahMode ? getMutqinGateInfo(juz) : { ok: true, list: [] };
+      mutqinLocked = !tilawahMode && sessionPillar === 'Mutqin' && !g.ok;
       el.classList.toggle('hidden', !mutqinLocked); el.classList.toggle('flex', mutqinLocked);
       if (!mutqinLocked) return;
       document.getElementById('mutqin-lock-title').textContent = `Juz ${juz} belum tercatat Mutqin`;
       document.getElementById('mutqin-lock-progress').innerHTML = g.list.length
-        ? `<span class="block mb-1">Pilih juz Mutqin-mu:</span><span class="flex flex-wrap justify-center gap-1">${g.list.map(j => `<button type="button" onclick="resumePendingJuz(${j}, ${(j - 1) * 20 + 1})" class="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[11px]">Juz ${j}</button>`).join('')}</span>`
+        ? `<span class="block mb-1">Pilih juz Mutqin-mu:</span><span class="flex flex-wrap justify-center gap-1">${g.list.map(j => `<button type="button" onclick="resumePendingJuz(${j}, ${getJuzRange(j).start})" class="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[11px]">Juz ${j}</button>`).join('')}</span>`
         : 'Belum ada juz yang tercatat Mutqin.';
       if (micOn) { try { toggleMic(); } catch (_) {} }   // hentikan mic bila terlanjur menyala di juz terkunci
     }
@@ -1158,6 +1133,8 @@
     let sessionRepeat = 1, sessionMistakes = 0, sessionPeeks = 0;
     let ziyadahCleanPages = new Set(), ziyadahDirtyPages = new Set(), passDirty = false, parkedCount = { mistakes: 0, peeks: 0, items: [] };
     let sessionStartPage = 1, sessionTotalRevealed = 0, sessionPagesCompleted = 0;
+    const completedPages = new Set();
+    const isSetoran = l => l.pillar !== 'Tilawah';
     let pageStartRevealed = 0, pageCounted = false;   // penanda bacaan pada halaman yang sedang tampil
     /* Halaman baru hasil geser otomatis yang belum dibaca (< 3 kata) */
     function isUnreadNewPage() { return !pageCounted && sessionPagesCompleted > 0 && currentPage > sessionStartPage && sessionTotalRevealed - pageStartRevealed < 3; }
@@ -1539,7 +1516,7 @@
 
     async function loadAdminData() {
       const [{ data: users }, { data: logs }, { data: phones }] = await Promise.all([sb.from('profiles').select('*'), sb.from('tahfizh_logs').select('*'), sb.from('allowed_phones').select('*').order('created_at', { ascending: false })]);
-      allUsersData = users || []; allGlobalLogs = logs || [];
+      allUsersData = users || []; allGlobalLogs = (logs || []).filter(l => l.pillar !== 'Tilawah');
       await loadVisitStats();
       document.getElementById('admin-total-users').textContent = `${(phones || []).filter(p => p.is_active).length || allUsersData.filter(u => u.is_active).length} Santri`;
       const totP = allGlobalLogs.filter(l => l.pillar === 'Ziyadah' && l.portion_value).reduce((s, i) => s + parseFloat(i.portion_value), 0);
@@ -1604,7 +1581,7 @@
     function getAdminLeaderboardData() {
       return allUsersData.filter(u => u.is_active).map(u => {
         const logs = allGlobalLogs.filter(l => l.user_id === u.id), ms = new Set(logs.filter(l => l.juz && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin')).map(l => l.juz));
-        return { name: u.full_name, email: u.email, mutqinJuz: ms.size, mutqinPages: ms.size * 20, ziyadahCount: logs.filter(l => l.pillar === 'Ziyadah').length, ulang7Count: logs.filter(l => l.pillar === 'Ulang 7 Hari').length, totalSetoran: logs.length };
+        return { name: u.full_name, email: u.email, mutqinJuz: ms.size, mutqinPages: ms.size * 20, ziyadahCount: logs.filter(l => l.pillar === 'Ziyadah').length, ulang7Count: replayUlang7Logs(logs).completing.size, totalSetoran: logs.filter(isSetoran).length };
       });
     }
 
@@ -1643,8 +1620,11 @@
     function loadQPC2PageFromSurahSelect(selEl) { const opt = selEl.options[selEl.selectedIndex]; loadQPC2Page(selEl.value, false, opt ? parseInt(opt.dataset.surahNo, 10) : null); }
     function syncSurahDropdown(pageNum) { let activeStart = 1; for (const [, , p] of SURAHS) { if (p <= pageNum) activeStart = p; else break; } document.getElementById('surah-select').value = String(activeStart); }
 
-    function setSessionPillar(p) {
-      if (micOn && tilawahMode) return showToast('Matikan mic Mode Tilawah dulu sebelum pindah pilar.', true);
+    function resetModeSession() { hasUnsavedProgress = false; sessionLetters = 0; sessionTotalRevealed = 0; sessionPagesCompleted = 0; pageStartRevealed = 0; sessionStartPage = currentPage; completedPages.clear(); if (pageCache[currentPage]) resetPage(false); }
+    async function setSessionPillar(p) {
+      if (micOn || sessionSaving) return showToast('🔒 Matikan mic dulu untuk ganti mode.', true);
+      const changed = tilawahMode || p !== sessionPillar;
+      if (changed && hasUnsavedProgress) await commitMurajaahToCloud(true);
       tilawahMode = false;
       reverseKaraoke = true;
       syncEyeBtnUI();
@@ -1652,7 +1632,7 @@
         const active = { mistakes: sessionMistakes, peeks: sessionPeeks, items: sessionMistakeItems };
         ({ mistakes: sessionMistakes, peeks: sessionPeeks, items: sessionMistakeItems } = parkedCount); parkedCount = active; updateSessionMetrics();
       }
-      sessionPillar = p; stallReset(); updateMutqinLock(); { const _md = document.getElementById('btn-manual-deposit'); if (_md) _md.classList.toggle('hidden', p !== 'Mutqin'); }
+      sessionPillar = p; if (changed) resetModeSession(); stallReset(); updateMutqinLock(); { const _md = document.getElementById('btn-manual-deposit'); if (_md) _md.classList.toggle('hidden', p !== 'Mutqin'); }
       document.querySelectorAll('.spillar-btn').forEach(b => { b.className = b.dataset.spillar === p ? 'spillar-btn py-1.5 rounded-xl bg-teal-600 text-white' : 'spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600'; });
       const panel = document.getElementById('pillar-notes-panel'), label = document.getElementById('pillar-notes-label'), eligBanner = document.getElementById('mutqin-eligibility-banner');
       const mm = document.getElementById('m-mistake'); if (mm) mm.classList.toggle('hidden', p === 'Ziyadah');
@@ -1733,7 +1713,7 @@
       const extraNotes = document.getElementById('session-notes').value.trim();
       const detailText = sessionMistakeItems.filter(m => !m.logId || m.logId === lastSavedLogId).map(m => `${m.surah}:${m.ayah} [${m.type}${m.type === 'Ayat Mirip' && m.similar_surah ? ` (mirip ${m.similar_surah}:${m.similar_ayah})` : ''}]`).join('; ');
       const totalMistakes = Math.max(sessionMistakes, sessionMistakeItems.filter(m => (!m.soft || m.counted) && (!m.logId || m.logId === lastSavedLogId)).length);
-      const { error } = await sb.from('tahfizh_logs').update({ mistakes_count: totalMistakes, quality: totalMistakes <= 2 ? 'Hijau' : (totalMistakes <= 5 ? 'Kuning' : 'Merah'), notes: [detailText, extraNotes].filter(Boolean).join(' | ') || '-' }).eq('id', lastSavedLogId);
+      const { error } = await sb.from('tahfizh_logs').update({ mistakes_count: totalMistakes, quality: totalMistakes <= 2 ? 'Hijau' : (totalMistakes <= 5 ? 'Kuning' : 'Merah'), notes: [detailText, extraNotes, ...(String(userLogs.find(l => l.id === lastSavedLogId)?.notes || '').match(/(Tuntas hal: ([\d,]+|-)|Huruf: \d+)/g) || [])].filter(Boolean).join(' | ') || '-' }).eq('id', lastSavedLogId);
       if (error) return showToast('Gagal update catatan: ' + error.message, true);
       showToast('Catatan evaluasi berhasil disimpan!'); await fetchUserLogs(); updateDashboardUI();
     }
@@ -1745,6 +1725,7 @@
       const locked = isRkLocked();
       b.classList.toggle('opacity-50', locked); b.classList.toggle('cursor-not-allowed', locked);
       b.setAttribute('aria-disabled', String(locked));
+      document.querySelectorAll('.spillar-btn').forEach(x => { x.classList.toggle('opacity-50', micOn); x.setAttribute('aria-disabled', String(micOn)); });
       b.title = locked ? 'Terkunci selama mic aktif. Gunakan Intip atau Buka.' : 'Sembunyikan / Tampilkan ayat';
     }
     function syncEyeBtnUI() {
@@ -1758,23 +1739,16 @@
             : 'px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center');
       btn.title = tilawahMode ? 'Mode Tilawah aktif (klik untuk kembali tutup ayat)' : 'Aktifkan Mode Tilawah (lihat mushaf)';
     }
-    function toggleReverseKaraoke() {
-      if (micOn) return showToast('Matikan mic dulu sebelum berpindah mode.', true);
-      if (!tilawahMode) {
-        tilawahMode = true;
-        reverseKaraoke = false;
-        stallReset();
-        document.getElementById('stt-status').textContent = 'Mode Tilawah (lihat mushaf)';
-        showToast('Mode Tilawah aktif — Mic menghitung jumlah kata.');
-      } else {
-        tilawahMode = false;
-        reverseKaraoke = true;
-        document.getElementById('stt-status').textContent = 'Mic OFF';
-        showToast('Kembali ke mode tutup ayat.');
-      }
-      syncEyeBtnUI();
-      renderPage(pageCache[currentPage]);
-      syncRkLock();
+    async function toggleReverseKaraoke() {
+      if (micOn || sessionSaving) return showToast('Matikan mic dulu sebelum berpindah mode.', true);
+      if (tilawahMode) return setSessionPillar(sessionPillar);
+      if (hasUnsavedProgress) await commitMurajaahToCloud(true);
+      tilawahMode = true; reverseKaraoke = false; stallReset(); resetModeSession(); updateMutqinLock();
+      document.querySelectorAll('.spillar-btn').forEach(b => { b.className = 'spillar-btn py-1.5 rounded-xl bg-slate-100 text-slate-600'; });
+      ['pillar-notes-panel', 'mutqin-eligibility-banner', 'm-mistake', 'btn-manual-deposit', 'juz-cycle-banner'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+      document.getElementById('stt-status').textContent = 'Mode Tilawah (lihat mushaf)';
+      showToast('Mode Tilawah aktif. Mic menghitung kata dan huruf.');
+      syncEyeBtnUI(); renderPage(pageCache[currentPage]); syncRkLock();
     }
 
     function normalizeArabicRaw(text) { return (text || '').replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u06E5\u06E6]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ؤئ]/g, 'ء').replace(/[٠-٩0-9۞۝]/g, '').replace(/[^\u0621-\u064A\s]/g, '').replace(/\s+/g, ' ').trim(); }
@@ -1830,7 +1804,7 @@
       }
       revealed.clear(); peeking.clear(); cursorIdx = 0; passDirty = false; lastProgressTs = Date.now();
       episodeCounted = false;
-      if (!preserveSession) { helpSeq++; sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; sessionLetters = 0; ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); parkedCount.mistakes = 0; parkedCount.peeks = 0; }
+      if (!preserveSession) { helpSeq++; sessionRepeat = 1; sessionMistakes = 0; sessionPeeks = 0; sessionStartPage = p; completedPages.clear(); sessionTotalRevealed = 0; sessionPagesCompleted = 0; hasUnsavedProgress = false; sessionLetters = 0; ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); parkedCount.mistakes = 0; parkedCount.peeks = 0; }
       pageStartRevealed = sessionTotalRevealed; pageCounted = false;
       updateSessionMetrics(); renderPage(pageCache[p]);
       const shownSurah = targetSurahNo || parseInt(String(flatWords[0]?.location || '').split(':')[0], 10);
@@ -2124,20 +2098,6 @@
       return score;
     }
     function handleSttResult(res) {
-      if (tilawahMode) {
-        if (!res.isFinal) return;
-        const bestRaw = (res[0]?.transcript || '').trim();
-        const clean = normalizeArabic(bestRaw);
-        if (!clean) return;
-        const wc = clean.split(' ').filter(Boolean).length;
-        tilawahWords += wc;
-        tilawahLetters = Math.round(tilawahWords * AVG_LETTERS_PER_WORD);
-        hasUnsavedProgress = true;
-        updateVoiceMonitor(clean, false);
-        const st = document.getElementById('stt-status');
-        if (st) st.textContent = `Tilawah: ${tilawahWords} kata (±${tilawahLetters} huruf)`;
-        return;
-      }
       const alts = []; for (let k = 0; k < res.length; k++) { const t = (res[k].transcript || '').trim(); if (t) alts.push(t); }
       if (!alts.length) return;
       if (flatWords[cursorIdx]) {
@@ -2154,8 +2114,8 @@
       }
       aiFallbackStreak = 0; updateVoiceMonitor(best, false); evaluateInput(best, isInterim); if (res.isFinal) lastInterimWordsCount = 0;
     }
-    function checkAndTriggerAutoNextPage() { advancePastNonWords(); if (flatWords.length > 0 && cursorIdx >= flatWords.length) { sessionPagesCompleted++; pageCounted = true; if (reverseKaraoke && !passDirty) ziyadahCleanPages.add(currentPage);
-      if (sessionPillar === 'Mutqin' && currentPage < 604 && getJuzFromPage(currentPage + 1) !== getJuzFromPage(currentPage) && !getMutqinGateInfo(getJuzFromPage(currentPage + 1)).ok) { showToast('Juz berikutnya belum tercatat Mutqin — sesi berhenti di batas juz. Matikan mic untuk menyimpan.', true); return; }
+    function checkAndTriggerAutoNextPage() { advancePastNonWords(); if (flatWords.length > 0 && cursorIdx >= flatWords.length) { sessionPagesCompleted++; pageCounted = true; completedPages.add(currentPage); if (reverseKaraoke && !passDirty) ziyadahCleanPages.add(currentPage);
+      if (!tilawahMode && sessionPillar === 'Mutqin' && currentPage < 604 && getJuzFromPage(currentPage + 1) !== getJuzFromPage(currentPage) && !getMutqinGateInfo(getJuzFromPage(currentPage + 1)).ok) { showToast('Juz berikutnya belum tercatat Mutqin — sesi berhenti di batas juz. Matikan mic untuk menyimpan.', true); return; }
       if (currentPage < 604 && !autoAdvanceTimer) autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; loadQPC2Page(currentPage + 1, true); }, 700); } }
 
     /* =====================================================================
@@ -2187,6 +2147,7 @@
     }
     function setWrongBeep(on) { wrongBeepOn = !!on; try { localStorage.setItem(WRONG_BEEP_KEY, on ? '1' : '0'); } catch (_) {} }
     function playWrongBeep() {
+      if (tilawahMode) return;
       if (!wrongBeepOn) return;
       try {
         const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
@@ -2297,7 +2258,7 @@
       }
       lastInterimWordsCount = isInterim ? tokens.length : 0; advancePastNonWords();
       if (!isInterim && (matchedCount > 0 || hadInterimMatch) && startIdx < tokens.length && hitAt < tokens.length - 1 && cursorIdx < flatWords.length && !isBehindReread(tokens.slice(hitAt + 1))) { playWrongBeep(); simSuggest(); }
-      if (matchedCount > 0 && !reverseKaraoke) { passDirty = true; ziyadahDirtyPages.add(currentPage); }   // dibaca saat teks terlihat
+      if (matchedCount > 0 && !reverseKaraoke && !tilawahMode) { passDirty = true; ziyadahDirtyPages.add(currentPage); }   // dibaca saat teks terlihat
       if (matchedCount > 0) {
         if (isInterim) utteranceMatched = true; else utteranceMatched = false;
         markProgress(); fastRender(lastMatchedIdx); if (!isInterim) updateVoiceMonitor(''); checkAndTriggerAutoNextPage();
@@ -2316,7 +2277,7 @@
       if (!SR) { st.textContent = 'Browser tidak mendukung STT (pakai Chrome/Edge)'; return showToast('Gunakan Google Chrome atau Microsoft Edge untuk fitur Mic STT.', true); }
       try {
         unlockAudioContext(); simPrewarm(); requestScreenWakeLock(); startMicTimer(true); micStopRequested = false; stallReset(); lastProgressTs = Date.now();
-        if (!hasUnsavedProgress) { sessionStartPage = currentPage; sessionTotalRevealed = 0; sessionPagesCompleted = 0; pageStartRevealed = 0; pageCounted = false; }
+        if (!hasUnsavedProgress) { sessionStartPage = currentPage; sessionTotalRevealed = 0; sessionPagesCompleted = 0; pageStartRevealed = 0; pageCounted = false; completedPages.clear(); }
         let micRestartCount = 0;
         const startRecognitionInstance = () => {
           const rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = STT_CONTINUOUS; rec.interimResults = true; try { rec.maxAlternatives = 5; } catch (_) {} sttResIdx = -1;
@@ -2356,31 +2317,7 @@
         }
         updateSessionMetrics(); renderSessionMistakeList();
       }
-      if (tilawahMode) {
-        if (!currentUser || tilawahWords < 1) { if (st && reason !== 'error') st.textContent = 'Mode Tilawah (lihat mushaf)'; return; }
-        const wSaved = tilawahWords, lSaved = Math.round(wSaved * AVG_LETTERS_PER_WORD);
-        tilawahWords = 0; tilawahLetters = 0; hasUnsavedProgress = false;
-        const juzEst = getJuzFromPage(currentPage);
-        const { error } = await sb.from('tahfizh_logs').insert([{
-          user_id: currentUser.id,
-          pillar: 'Tilawah',
-          surah: `Tilawah Hal ${currentPage}`,
-          juz: juzEst,
-          page: currentPage,
-          page_start: currentPage,
-          page_end: currentPage,
-          portion_value: 0,
-          repetition_count: 1,
-          mistakes_count: 0,
-          quality: 'Hijau',
-          notes: `Tilawah: ${wSaved} kata | Huruf: ${lSaved}`
-        }]);
-        if (error) return showToast('Gagal simpan Tilawah: ' + error.message, true);
-        if (st) st.textContent = `Tilawah tersimpan (+${wSaved} kata)`;
-        showToast(`Tilawah tersimpan: ${wSaved} kata (±${lSaved} huruf).`);
-        await fetchUserLogs(); updateDashboardUI();
-        return;
-      }
+      if (tilawahMode) { sessionSaving = true; try { const r = await saveTilawah(); if (st && reason !== 'error') st.textContent = r ? 'Tilawah tersimpan' : 'Mode Tilawah (lihat mushaf)'; } finally { sessionSaving = false; } return; }
       if (!currentUser || !hasUnsavedProgress || (sessionTotalRevealed < 3 && sessionPagesCompleted === 0)) { if (st && reason !== 'error') st.textContent = 'Mic OFF'; return; }
       sessionSaving = true;
       try {
@@ -2425,7 +2362,18 @@
       } finally { btn.disabled = false; }
     }
 
+    async function saveTilawah() {
+      if (!currentUser || sessionTotalRevealed < 1) return null;
+      const words = sessionTotalRevealed, letters = sessionLetters, a = Math.min(sessionStartPage, currentPage), b = Math.max(sessionStartPage, currentPage);
+      const { error } = await sb.from('tahfizh_logs').insert([{ user_id: currentUser.id, pillar: 'Tilawah', surah: `Tilawah Hal ${a}${b > a ? '–' + b : ''}`, juz: getJuzFromPage(b), page: b, page_start: a, page_end: b, portion_value: 0, repetition_count: 1, mistakes_count: 0, quality: 'Hijau', notes: `Tilawah: ${words} kata | Huruf: ${letters}` }]);
+      if (error) { showToast('Gagal simpan Tilawah: ' + error.message, true); return null; }
+      hasUnsavedProgress = false; sessionLetters = 0; sessionTotalRevealed = 0; sessionPagesCompleted = 0; pageStartRevealed = 0; sessionStartPage = currentPage; completedPages.clear();
+      showToast(`Tilawah tersimpan: ${words} kata, ${letters} huruf.`);
+      await fetchUserLogs(); updateDashboardUI();
+      return { ok: true };
+    }
     async function commitMurajaahToCloud(isAuto = false) {
+      if (tilawahMode) return saveTilawah();
       if (!currentUser) { showToast("Silakan login dulu", true); return null; }
       if (sessionPillar === 'Mutqin' && !getMutqinGateInfo(getJuzFromPage(Math.max(sessionStartPage, isUnreadNewPage() ? currentPage - 1 : currentPage))).ok) { showToast('Setoran Mutqin ditolak: juz ini belum tercatat Mutqin.', true); return null; }
       const coverage = flatWords.length ? (revealed.size / flatWords.length) : 0;
@@ -2438,20 +2386,30 @@
       const autoQuality = sessionPillar === 'Ziyadah' || sessionMistakes <= 2 ? 'Hijau' : (sessionMistakes <= 5 ? 'Kuning' : 'Merah');   // Ziyadah: salah hanya informasi
       const totalPortion = parseFloat(Math.max(0.05, sessionPagesCompleted + (sessionPagesCompleted > 0 ? ((pageCounted || unread) ? 0 : revealed.size / Math.max(1, flatWords.length)) : coverage)).toFixed(2));
       const autoSummary = `Otomatis (${isAuto ? 'Auto-Save' : 'Manual'}): ${pageRangeLabel}, Putaran ${sessionRepeat}x, Salah ${sessionMistakes}, Intip ${sessionPeeks}`;
-      if (!unread && (passDirty || (!reverseKaraoke && !revealed.size))) ziyadahDirtyPages.add(currentPage);   // bantuan / teks terlihat
+      if (!unread && sessionPillar === 'Ziyadah' && (passDirty || (!reverseKaraoke && !revealed.size))) ziyadahDirtyPages.add(currentPage);   // bantuan / teks terlihat
       const ziyadahExcluded = [...ziyadahDirtyPages].filter(p => !ziyadahCleanPages.has(p));
       const pillarAtSave = sessionPillar, grp = pillarGroup(pillarAtSave);
-      let cycleNote = '', roundCompleted = false;
-      if (grp) {
-        const resCycle = recordJuzCoverage(juzEst, pStart, pEnd, autoQuality, sessionMistakes, new Date(), grp);
-        roundCompleted = !!resCycle.roundCompleted;
-        if (resCycle.resetNotice) { showToast(resCycle.resetNotice, true); cycleNote = ` | ${resCycle.resetNotice}`; }
-        else if (resCycle.roundCompleted) { const ev = evaluateJuzMutqinStatus(juzEst, [], grp); showToast(`Putaran penuh Juz ${juzEst} tercatat! (${ev.roundCount}/7 Putaran • ${ev.statusLabel})`); cycleNote = ` | Putaran Juz ${juzEst} tuntas (${ev.roundCount}/7)`; }
-      }
+      let roundCompleted = false;
+      const segs = [];
+      for (let p = pStart; p <= pEnd; p++) { const jz = grp ? getJuzFromPage(p) : juzEst; let g = segs[segs.length - 1]; if (!g || g.juz !== jz) segs.push(g = { juz: jz, pages: [] }); g.pages.push(p); }
       const _mqBefore = (getMutqinReplay().perJuz[juzEst]?.rounds) || 0;
-      const { data: inserted, error } = await sb.from('tahfizh_logs').insert([{ user_id: currentUser.id, pillar: pillarAtSave, surah: `QS. ${surahLabel.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '')}`, juz: juzEst, page: pEnd, page_start: pStart, page_end: pEnd, portion_value: totalPortion, repetition_count: sessionRepeat, mistakes_count: sessionMistakes, quality: autoQuality, notes: (extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary) + cycleNote + (pillarAtSave === 'Ziyadah' && ziyadahExcluded.length ? ` | Tidak bersih hal: ${ziyadahExcluded.join(',')}` : '') + ` | Huruf: ${sessionLetters}` + mistakeDetailForCommit() }]).select();
+      const surahName = surahLabel.replace(/^\d+\.\s*/, '').replace(/\s*\(Hal.*$/, '');
+      const rows = segs.map((g, i) => {
+        const main = i === segs.length - 1, done = g.pages.filter(p => completedPages.has(p)), from = g.pages[0], to = g.pages[g.pages.length - 1];
+        let segNote = '';
+        if (grp) {
+          const rc = recordJuzCoverage(g.juz, from, to, autoQuality, sessionMistakes, new Date(), grp, done);
+          if (rc.resetNotice) { showToast(rc.resetNotice, true); segNote = ` | ${rc.resetNotice}`; }
+          if (rc.roundCompleted) { roundCompleted = true; const ev = evaluateJuzMutqinStatus(g.juz, [], grp); showToast(`Putaran penuh Juz ${g.juz} tercatat! (${ev.roundCount}/7 Putaran • ${ev.statusLabel})`); segNote += ` | Putaran Juz ${g.juz} tuntas (${ev.roundCount}/7)`; }
+          segNote += ` | Tuntas hal: ${done.join(',') || '-'}`;
+        }
+        const notes = (extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary) + segNote + (pillarAtSave === 'Ziyadah' && ziyadahExcluded.length ? ` | Tidak bersih hal: ${ziyadahExcluded.join(',')}` : '') + ` | Huruf: ${main ? sessionLetters : 0}` + (main ? mistakeDetailForCommit() : '');
+        return { user_id: currentUser.id, pillar: pillarAtSave, surah: `QS. ${surahName}`, juz: g.juz, page: to, page_start: from, page_end: to, portion_value: segs.length > 1 ? done.length : totalPortion, repetition_count: sessionRepeat, mistakes_count: sessionMistakes, quality: autoQuality, notes };
+      });
+      const { data: inserted, error } = await sb.from('tahfizh_logs').insert(rows).select();
       if (error) { showToast("Gagal simpan: " + error.message, true); return null; }
-      if (inserted && inserted[0]?.id) { lastSavedLogId = inserted[0].id; sessionMistakeItems.forEach(m => { if (!m.logId) m.logId = lastSavedLogId; }); }
+      completedPages.clear();
+      if (inserted?.length) { lastSavedLogId = inserted[inserted.length - 1].id; sessionMistakeItems.forEach(m => { if (!m.logId) m.logId = lastSavedLogId; }); }
       sessionLetters = 0;
       const mistakesSaved = sessionMistakes, peeksSaved = sessionPeeks;
       if (pillarAtSave === 'Ziyadah') { ziyadahCleanPages.clear(); ziyadahDirtyPages.clear(); }
@@ -2481,14 +2439,14 @@
 
     function exportCSV() {
       if (!userLogs.length) return showToast("Belum ada data", true);
-      let csv = 'Tanggal,Pilar,Surat,Halaman,Juz,Kualitas,Catatan\n'; userLogs.forEach(l => { csv += `"${new Date(l.created_at).toLocaleDateString('id-ID')}","${l.pillar}","${l.surah || '-'}","${l.page || '-'}","${l.juz || '-'}","${l.pillar === 'Ziyadah' ? 'Hafalan baru' : (l.quality || '-')}","${(l.notes || '').replace(/"/g, '""')}"\n`; });
+      let csv = 'Tanggal,Pilar,Surat,Halaman,Juz,Kualitas,Catatan\n'; userLogs.filter(isSetoran).forEach(l => { csv += `"${new Date(l.created_at).toLocaleDateString('id-ID')}","${l.pillar}","${l.surah || '-'}","${l.page || '-'}","${l.juz || '-'}","${l.pillar === 'Ziyadah' ? 'Hafalan baru' : (l.quality || '-')}","${(l.notes || '').replace(/"/g, '""')}"\n`; });
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Rekap_Tahfizh_${currentUser?.full_name || 'santri'}.csv`; a.click();
     }
 
     function exportPDF() {
       if (!userLogs.length) return showToast("Belum ada data", true);
       const { jsPDF } = window.jspdf; const doc = new jsPDF(); doc.setFontSize(14); doc.text("Laporan Progres Tahfizh Mudawamah", 14, 18);
-      let y = 30; userLogs.forEach((l, i) => { if (y > 275) { doc.addPage(); y = 20; } doc.setFontSize(8.5); doc.text(`${i + 1}. [${l.pillar}] ${l.surah || ('Juz ' + l.juz)} - Hal ${l.page || '-'} (${l.pillar === 'Ziyadah' ? 'Hafalan baru' : (l.quality || '-')})`, 14, y); y += 5.5; }); doc.save(`Rapor_Tahfizh_${currentUser?.full_name || 'santri'}.pdf`);
+      let y = 30; userLogs.filter(isSetoran).forEach((l, i) => { if (y > 275) { doc.addPage(); y = 20; } doc.setFontSize(8.5); doc.text(`${i + 1}. [${l.pillar}] ${l.surah || ('Juz ' + l.juz)} - Hal ${l.page || '-'} (${l.pillar === 'Ziyadah' ? 'Hafalan baru' : (l.quality || '-')})`, 14, y); y += 5.5; }); doc.save(`Rapor_Tahfizh_${currentUser?.full_name || 'santri'}.pdf`);
     }
 
     let wakeLockSentinel = null, micTimerInterval = null, micElapsedSeconds = 0, audioCtx = null;
@@ -3202,7 +3160,7 @@
     const q = mdQuality, mistakes = q === 'Hijau' ? 0 : (q === 'Kuning' ? 3 : 6);
     const dur = parseInt(document.getElementById('md-dur').value, 10) || 0, extra = document.getElementById('md-note').value.trim();
     const pages = pE - pS + 1;
-    const notes = `Manual (tanpa aplikasi): Juz ${juz}, Hal ${pS}–${pE}${dur ? `, ±${dur} menit` : ''}${extra ? ` | Catatan: ${extra}` : ''}`;
+    const notes = `Tuntas hal: ${Array.from({ length: pE - pS + 1 }, (_, i) => pS + i).join(',')} | Manual (tanpa aplikasi): Juz ${juz}, Hal ${pS}–${pE}${dur ? `, ±${dur} menit` : ''}${extra ? ` | Catatan: ${extra}` : ''}`;
     const _mqBefore = (getMutqinReplay().perJuz[juz]?.rounds) || 0;
     const btn = document.getElementById('md-save'); btn.disabled = true; btn.textContent = 'Menyimpan...';
     try {
