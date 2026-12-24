@@ -654,7 +654,7 @@
 
             <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-[10px] text-amber-900 leading-relaxed space-y-1">
               <p class="font-extrabold">📌 Aturan Emas Tahfizh Mudawamah:</p>
-              <p>Selama masih ada <b>cicilan juz yang belum selesai</b>, <b>Ulang 7 Hari belum lulus</b> (7× putaran dalam ≥7 hari &amp; Hijau), atau <b>titik rawan Kuning/Merah</b>, maka <b>Ziyadah ditahan sementara (0 menit)</b> agar hafalan baru dan lama tetap terjaga kokoh.</p>
+              <p>Juz yang sudah <b>tuntas</b> diulang minimal 7 hari, dan <b>belum boleh ziyadah juz baru</b> sampai juz itu mutqin. Juz mutqin dimuraja'ah berurutan setiap hari.</p>
             </div>
           </div>
         </section>
@@ -3560,8 +3560,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
      MANAJEMEN WAKTU HAFALAN (Tahfizh Mudawamah)
      - Kuisioner komitmen awal / update kapan saja lewat menu burger
      - Rekomendasi adaptif membaca data riil di tab Rekap / Mutqin / Ulang 7 Hari
-     - Aturan tegas: bila ada cicilan juz aktif, Ulang 7 Hari belum lulus,
-       atau titik rawan Kuning/Merah -> Ziyadah DILARANG (0 menit)
+     - Aturan: juz tuntas tetapi belum mutqin -> belum boleh ziyadah juz baru
      - Welcome Card otomatis sekali sehari saat membuka aplikasi
      ===================================================================== */
   const TP_KEY_PREFIX = 'mudawamah_time_plan_';
@@ -3660,141 +3659,51 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
       }
     });
 
-    // Cek fase Ulang 7 Hari yang belum lulus Mutqin
+    // Aturan slide 11: yang menahan juz baru HANYA juz yang sudah tuntas tetapi belum mutqin
     const mutqinJuzList = getMutqinAchievedJuz();
-    const u7ActiveJuz = Array.from(new Set(logs.filter(l => l.pillar === 'Ulang 7 Hari' && l.juz).map(l => Number(l.juz))))
-      .filter(j => !mutqinJuzList.includes(j));
-
-    // Cek apakah ada log terakhir Kuning/Merah pada Mutqin atau Ulang 7 Hari
-    const weakMutqin = mutqinJuzList.filter(j => {
-      const jLogs = logs.filter(l => Number(l.juz) === j && (l.pillar === 'Mutqin' || l.pillar === 'Hafizh Mutqin'));
-      const latest = jLogs[0];
-      return latest && (latest.quality === 'Kuning' || latest.quality === 'Merah' || Number(latest.mistakes_count || 0) > 2);
-    });
-
-    // Cek jarak hari dari setoran terakhir (Mode Pemulihan bila absen >= 2 hari)
-    const tahfizhLogs = logs.filter(l => l.pillar !== 'Tilawah' && l.created_at);
-    const lastDay = tahfizhLogs.length ? dayKeyLocal(tahfizhLogs[0].created_at) : null;
-    const daysIdle = lastDay ? dayDiffLocal(lastDay, today) : 0;
-
-    // 1. PRIORITAS #1: Cicilan juz mendekati batas toleransi 1 hari -> Ziyadah 0 menit
-    if (pendingU7.length || pendingMq.length) {
-      const isU7 = pendingU7.length >= pendingMq.length;
-      const item = isU7 ? pendingU7[0] : pendingMq[0];
-      const pil = isU7 ? 'Ulang 7 Hari' : 'Mutqin';
-      const alloc = isU7
-        ? [{ label: 'Ulang 7 Hari', min: totalMin, color: 'bg-indigo-600' }, { label: 'Mutqin', min: 0, color: 'bg-amber-500' }, { label: 'Ziyadah (Ditahan)', min: 0, color: 'bg-slate-300' }]
-        : [{ label: 'Mutqin', min: totalMin, color: 'bg-amber-500' }, { label: 'Ulang 7 Hari', min: 0, color: 'bg-indigo-600' }, { label: 'Ziyadah (Ditahan)', min: 0, color: 'bg-slate-300' }];
-      return {
-        badge: item.gap >= 1 ? 'PRIORITAS MENDESAK' : 'TUNTASKAN CICILAN',
-        badgeCls: 'bg-rose-600 text-white',
-        slot: slots,
-        title: `Selesaikan cicilan Juz ${item.juz} (${pil}) — ${item.done}/${item.total} hal`,
-        reason: `Kamu masih punya cicilan Juz ${item.juz} (${item.gap >= 1 ? 'batas toleransi hari ini!' : 'lanjutkan hari ini/besok'}). Sesuai Tahfizh Mudawamah, Ziyadah ditahan sementara (0 menit) sampai putaran ini tuntas.`,
-        ziyadahAllowed: false,
-        alloc,
-        action: { pillar: pil, page: item.next }
-      };
+    const stageMutqin = plan?.stage === 'mutqin';
+    const M = mutqinJuzList.length || (stageMutqin ? 1 : 0);   // hafalan mutqin di luar aplikasi: dianggap 1-10 juz
+    const zPages = new Set();
+    logs.filter(l => l.pillar === 'Ziyadah').forEach(l => { const a = Number(l.page_start || l.page), b = Number(l.page_end || a); for (let p = a; p && p <= b; p++) zPages.add(p); });
+    const covers = (a, b) => { for (let p = a; p <= b; p++) if (!zPages.has(p)) return false; return true; };
+    const tuntas = [];
+    for (let j = 1; j <= 30; j++) {
+      if (mutqinJuzList.includes(j)) continue;
+      const r = getJuzRange(j);
+      if (covers(r.start, r.end) || covers((j - 1) * 20 + 1, j === 30 ? 604 : j * 20) || logs.some(l => l.pillar === 'Ulang 7 Hari' && Number(l.juz) === j)) tuntas.push(j);
     }
+    const khatam = M >= 30;
+    const juzBaru = !khatam && (tuntas.length > 0 || (plan?.stage === 'ulang7' && M === 0));
+    const targetJuz = tuntas[0] || 1;
+    const ziyadahAllowed = !khatam && !juzBaru;
 
-    // 2. PRIORITAS #2: Ada juz sedang di fase Ulang 7 Hari -> Ziyadah DILARANG (0 menit)
-    if (u7ActiveJuz.length || (plan?.stage === 'ulang7' && !logs.length)) {
-      const targetJuz = u7ActiveJuz[0] || 1;
-      const ev = evaluateJuzMutqinStatus(targetJuz, logs.filter(l => Number(l.juz) === targetJuz), 'u');
-      const hasMutqin = mutqinJuzList.length > 0;
-      const uMin = hasMutqin ? Math.round(totalMin * 0.7) : totalMin;
-      const mMin = totalMin - uMin;
-      return {
-        badge: 'FASE ULANG 7 HARI',
-        badgeCls: 'bg-indigo-600 text-white',
-        slot: slots,
-        title: `Fokus Juz ${targetJuz} — Ulang 7 Hari (${ev.roundCount}/7 Putaran • Hari ${Math.min(ev.daySpan || 0, 7)}/7)`,
-        reason: `Sesuai panduan Tahfizh Mudawamah, selama fase Ulang 7 Hari belum lulus (7× putaran dalam ≥7 hari & Hijau), Ziyadah tidak diperbolehkan (0 menit). Alokasikan seluruh waktu ke Ulang 7 Hari${hasMutqin ? ' dan penjagaan Mutqin' : ''}.`,
-        ziyadahAllowed: false,
-        alloc: [
-          { label: 'Ulang 7 Hari', min: uMin, color: 'bg-indigo-600' },
-          { label: 'Mutqin', min: mMin, color: 'bg-amber-500' },
-          { label: 'Ziyadah (Ditahan)', min: 0, color: 'bg-slate-300' }
-        ],
-        action: { pillar: 'Ulang 7 Hari', page: getJuzRange(targetJuz).start }
-      };
-    }
+    // Waktu dari kewajiban: 1 juz = 40-45 menit (slide 9); muraja'ah sesuai jumlah juz mutqin (slide 12)
+    const nMq = M === 0 ? 0 : (M <= 10 ? 1 : (M <= 20 ? 2 : 3));
+    const needU = juzBaru ? 45 : 0, needM = nMq * 45;
+    const uMin = Math.min(needU, totalMin), mMin = Math.min(needM, totalMin - uMin), sisa = totalMin - uMin - mMin;
+    const zMin = ziyadahAllowed ? Math.min(sisa, 60) : 0;   // 30 menit ≈ ½ halaman, maksimal target 1 halaman
+    const zTarget = zMin >= 60 ? '1 halaman' : (zMin >= 30 ? '½ halaman' : 'sesuai kemampuan');
 
-    // 3. PRIORITAS #3: Ada Juz Mutqin berstatus Kuning/Merah -> Ziyadah DILARANG (0 menit)
-    if (weakMutqin.length) {
-      const targetJuz = weakMutqin[0];
-      return {
-        badge: 'PERBAIKI TITIK RAWAN',
-        badgeCls: 'bg-amber-600 text-white',
-        slot: slots,
-        title: `Perkuat Juz ${targetJuz} (Mutqin) terlebih dahulu`,
-        reason: `Tercatat ada kualitas Kuning/Merah (titik rawan) pada Juz ${targetJuz}. Sesuai Tahfizh Mudawamah, Ziyadah ditahan sementara (0 menit) sampai hafalan yang sudah ada kembali lancar Hijau (≤2 salah).`,
-        ziyadahAllowed: false,
-        alloc: [
-          { label: 'Mutqin (Perbaikan)', min: totalMin, color: 'bg-amber-500' },
-          { label: 'Ulang 7 Hari', min: 0, color: 'bg-indigo-600' },
-          { label: 'Ziyadah (Ditahan)', min: 0, color: 'bg-slate-300' }
-        ],
-        action: { pillar: 'Mutqin', page: getJuzRange(targetJuz).start }
-      };
-    }
+    const parts = [], alloc = [];
+    if (juzBaru) { parts.push(`Ulang 7 Hari Juz ${targetJuz}: 1 juz (40–45 menit)`); alloc.push({ label: 'Ulang 7 Hari', min: uMin, color: 'bg-indigo-600' }); }
+    if (nMq) { parts.push(`Muraja'ah juz mutqin berurutan: ${nMq} juz (${nMq * 40}–${nMq * 45} menit)`); alloc.push({ label: "Muraja'ah Mutqin", min: mMin, color: 'bg-amber-500' }); }
+    if (ziyadahAllowed) { parts.push(zMin ? `Ziyadah: ${zTarget} (${zMin} menit)` : 'Ziyadah: boleh, bila masih ada waktu (½ halaman ≈ 30 menit)'); alloc.push({ label: 'Ziyadah', min: zMin, color: 'bg-teal-600' }); }
+    else if (juzBaru) { parts.push('Belum boleh ziyadah juz baru sampai juz ini mutqin'); alloc.push({ label: 'Ziyadah juz baru (belum boleh)', min: 0, color: 'bg-slate-300' }); }
 
-    // 4. MODE PEMULIHAN: Jika sempat absen >= 2 hari
-    if (tahfizhLogs.length && daysIdle >= 2) {
-      const lightMin = Math.min(totalMin, 15);
-      const pil = mutqinJuzList.length ? 'Mutqin' : 'Ziyadah';
-      const targetPage = mutqinJuzList.length ? getJuzRange(mutqinJuzList[0]).start : 1;
-      return {
-        badge: 'MODE PEMULIHAN',
-        badgeCls: 'bg-emerald-600 text-white',
-        slot: slots,
-        title: `Mulai ringan ${lightMin} menit hari ini`,
-        reason: `Terakhir setor ${daysIdle} hari lalu. Untuk menjaga konsistensi mudawamah tanpa beban berat, cukup mulai ${lightMin} menit di pilar ${pil} agar ritme harian kembali terbentuk.`,
-        ziyadahAllowed: pil === 'Ziyadah',
-        alloc: pil === 'Mutqin'
-          ? [{ label: 'Mutqin (Ringan)', min: lightMin, color: 'bg-amber-500' }, { label: 'Ulang 7 Hari', min: 0, color: 'bg-indigo-600' }, { label: 'Ziyadah (Ditahan)', min: 0, color: 'bg-slate-300' }]
-          : [{ label: 'Ziyadah (Ringan)', min: lightMin, color: 'bg-teal-600' }, { label: 'Ulang 7 Hari', min: 0, color: 'bg-indigo-600' }, { label: 'Mutqin', min: 0, color: 'bg-amber-500' }],
-        action: { pillar: pil, page: targetPage }
-      };
-    }
+    const kurang = needU + needM - totalMin;
+    let reason = parts.join('. ') + '.';
+    if (kurang > 0) reason += ` Waktumu kurang sekitar ${kurang} menit. Cicil lewat shalat sunnah atau waktu perjalanan (juz mutqin), dan selesaikan paling lambat keesokan harinya.`;
+    const item = (juzBaru && pendingU7[0]) || pendingMq[0];
+    const pil = item ? (item === pendingU7[0] ? 'Ulang 7 Hari' : 'Mutqin') : (juzBaru ? 'Ulang 7 Hari' : (mutqinJuzList.length ? 'Mutqin' : 'Ziyadah'));
+    if (item) reason += ` Lanjutkan dulu cicilan Juz ${item.juz} (${pil}): ${item.done}/${item.total} halaman.`;
+    const lastZ = logs.find(l => l.pillar === 'Ziyadah');
+    const page = item ? item.next : (pil === 'Ulang 7 Hari' ? getJuzRange(targetJuz).start : (pil === 'Mutqin' ? getJuzRange(mutqinJuzList[0]).start : Number(lastZ?.page_end || 1)));
 
-    // 5. KONDISI AMAN: Sudah punya Juz Mutqin & semua lancar Hijau
-    if (mutqinJuzList.length > 0 || plan?.stage === 'mutqin') {
-      const zPct = plan?.style === 'Intensif' ? 0.35 : 0.25;
-      const zMin = Math.max(5, Math.round(totalMin * zPct));
-      const mMin = totalMin - zMin;
-      const nextJuz = mutqinJuzList.length ? Math.min(30, mutqinJuzList[mutqinJuzList.length - 1] + 1) : 1;
-      return {
-        badge: 'KONDISI AMAN • SEIMBANG',
-        badgeCls: 'bg-teal-600 text-white',
-        slot: slots,
-        title: `${mMin} mnt Mutqin + ${zMin} mnt Ziyadah`,
-        reason: `Tidak ada cicilan tertunda maupun titik rawan Kuning/Merah. Kamu boleh menjaga Juz Mutqin sekaligus menambah hafalan baru secara terukur.`,
-        ziyadahAllowed: true,
-        alloc: [
-          { label: 'Mutqin (Penjagaan)', min: mMin, color: 'bg-amber-500' },
-          { label: 'Ziyadah (Baru)', min: zMin, color: 'bg-teal-600' },
-          { label: 'Ulang 7 Hari', min: 0, color: 'bg-indigo-600' }
-        ],
-        action: { pillar: 'Mutqin', page: getJuzRange(mutqinJuzList[0] || 1).start }
-      };
-    }
-
-    // 6. PENGGUNA BARU (belum ada hafalan Ulang 7 Hari / Mutqin)
-    return {
-      badge: 'MULAI ZIYADAH',
-      badgeCls: 'bg-teal-600 text-white',
-      slot: slots,
-      title: `Fokus ${totalMin} menit Ziyadah hafalan baru`,
-      reason: `Langkah awal Tahfizh Mudawamah: selesaikan hafalan baru (Ziyadah) hingga tuntas 1 juz, lalu lanjutkan ke fase Ulang 7 Hari sebelum masuk Mutqin.`,
-      ziyadahAllowed: true,
-      alloc: [
-        { label: 'Ziyadah', min: totalMin, color: 'bg-teal-600' },
-        { label: 'Ulang 7 Hari', min: 0, color: 'bg-indigo-600' },
-        { label: 'Mutqin', min: 0, color: 'bg-amber-500' }
-      ],
-      action: { pillar: 'Ziyadah', page: 1 }
-    };
+    const [badge, badgeCls] = khatam ? ["MURAJA'AH 30 JUZ", 'bg-amber-600 text-white']
+      : juzBaru ? ['FASE ULANG 7 HARI', 'bg-indigo-600 text-white']
+      : M ? ["ZIYADAH + MURAJA'AH", 'bg-teal-600 text-white'] : ['ZIYADAH', 'bg-teal-600 text-white'];
+    const title = khatam ? "Muraja'ah 3 juz berurutan" : juzBaru ? `Fokus Juz ${targetJuz}: Ulang 7 Hari${nMq ? " + Muraja'ah" : ''}` : M ? "Muraja'ah dan Ziyadah juz baru" : 'Ziyadah hingga tuntas 1 juz';
+    return { badge, badgeCls, slot: slots, title, reason, ziyadahAllowed, alloc, action: { pillar: pil, page } };
   }
 
   function renderAllocBars(alloc, totalMin) {
@@ -3823,7 +3732,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
 
     const sumMin = document.getElementById('tp-sum-min'); if (sumMin) sumMin.textContent = `${(plan || tpDraft).minutes} mnt`;
     const sumStyle = document.getElementById('tp-sum-style'); if (sumStyle) sumStyle.textContent = (plan || tpDraft).style;
-    const sumZ = document.getElementById('tp-sum-ziyadah'); if (sumZ) { sumZ.textContent = rec.ziyadahAllowed ? 'Boleh' : 'Ditahan'; sumZ.className = 'text-xs font-extrabold mt-0.5 ' + (rec.ziyadahAllowed ? 'text-emerald-700' : 'text-rose-600'); }
+    const sumZ = document.getElementById('tp-sum-ziyadah'); if (sumZ) { sumZ.textContent = rec.ziyadahAllowed ? 'Boleh' : 'Belum boleh'; sumZ.className = 'text-xs font-extrabold mt-0.5 ' + (rec.ziyadahAllowed ? 'text-emerald-700' : 'text-rose-600'); }
 
     if (!plan) toggleTimePlanForm(true);
   }
