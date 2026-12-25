@@ -476,6 +476,16 @@
               <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">✓ Buka</button>
               <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">↻ Ulangi</button>
             </div>
+            <div id="kemenag-translation-panel" class="hidden max-h-44 overflow-y-auto rounded-2xl border border-teal-200 bg-slate-50 px-3 py-2 space-y-1.5 text-left">
+              <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
+                <span id="kemenag-tr-meta" class="text-[10px] font-extrabold text-teal-800">Terjemah Kemenag (ID)</span>
+                <button type="button" onclick="setKemenagTranslationOpen(false)" class="text-[10px] font-bold text-slate-500 hover:text-slate-800">Tutup</button>
+              </div>
+              <div id="kemenag-tr-list" class="space-y-1.5 text-[11px] text-slate-700 leading-relaxed"></div>
+            </div>
+            <button type="button" id="btn-terjemah" onclick="toggleKemenagTranslation()" class="w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">
+              📖 Terjemah Kemenag (ID)
+            </button>
           </div>
         </section>
 
@@ -4153,6 +4163,227 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     }
     applyTimePlanAction();
   }
+
+  /* =====================================================================
+     TERJEMAH QURAN KEMENAG (ID) — data/kemenag-surat/{surah}.json
+     - Tombol memanjang di bawah Mic / Intip / Buka / Ulangi
+     - Hanya boleh dibuka saat Tilawah atau Mic OFF (saat Mic ON di semua
+       pilar Ziyadah / Ulang 7 Hari / Mutqin dikunci & otomatis ditutup)
+     ===================================================================== */
+  const KEMENAG_DIR = './data/kemenag-surat/';
+  const kemenagCache = new Map();
+  let kemenagOpen = false;
+  let kemenagRenderSeq = 0;
+
+  function canOpenKemenagTranslation() {
+    if (tilawahMode) return true;
+    return !micOn;
+  }
+
+  function syncKemenagTranslationBtn() {
+    const btn = document.getElementById('btn-terjemah');
+    if (!btn) return;
+    const allowed = canOpenKemenagTranslation();
+    if (!allowed && kemenagOpen) {
+      kemenagOpen = false;
+    }
+    const panel = document.getElementById('kemenag-translation-panel');
+    if (panel) panel.classList.toggle('hidden', !kemenagOpen || !allowed);
+
+    btn.disabled = !allowed;
+    btn.setAttribute('aria-disabled', String(!allowed));
+    if (!allowed) {
+      btn.className = 'w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-[11px] opacity-60 cursor-not-allowed';
+      btn.textContent = '🔒 Terjemah Kemenag (ID) — Matikan Mic dulu';
+      btn.title = 'Saat Mic ON di Ziyadah, Ulang 7 Hari, atau Mutqin, terjemah tidak bisa dibuka.';
+    } else if (kemenagOpen) {
+      btn.className = 'w-full py-1.5 rounded-xl bg-teal-600 text-white font-bold text-[11px] shadow-sm';
+      btn.textContent = '📖 Sembunyikan Terjemah Kemenag (ID)';
+      btn.title = 'Sembunyikan terjemah Kemenag';
+    } else {
+      btn.className = 'w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]';
+      btn.textContent = '📖 Terjemah Kemenag (ID)';
+      btn.title = 'Buka terjemah Kemenag (tersedia saat Tilawah atau Mic OFF)';
+    }
+    if (typeof syncBottomBarMetrics === 'function') syncBottomBarMetrics();
+  }
+
+  function setKemenagTranslationOpen(open) {
+    if (open && !canOpenKemenagTranslation()) {
+      kemenagOpen = false;
+      syncKemenagTranslationBtn();
+      if (typeof showToast === 'function') showToast('Terjemah tidak bisa dibuka saat Mic ON. Matikan Mic dulu atau gunakan Mode Tilawah.', true);
+      return;
+    }
+    kemenagOpen = !!open;
+    syncKemenagTranslationBtn();
+    if (kemenagOpen) renderKemenagTranslationForCurrentPage();
+  }
+
+  function toggleKemenagTranslation() {
+    setKemenagTranslationOpen(!kemenagOpen);
+  }
+
+  function extractKemenagVersesMap(raw) {
+    const map = new Map();
+    if (!raw) return map;
+
+    const pickText = (obj) => {
+      if (!obj || typeof obj !== 'object') return '';
+      return String(
+        obj.translation_id ?? obj.translation ?? obj.terjemah ?? obj.terjemahan ??
+        obj.text_id ?? obj.text ?? obj.arti ?? obj.id ?? ''
+      ).trim();
+    };
+
+    const addVerse = (ayahNum, text) => {
+      const a = parseInt(ayahNum, 10);
+      const t = String(text || '').trim();
+      if (a > 0 && t) map.set(a, t);
+    };
+
+    if (Array.isArray(raw)) {
+      raw.forEach((item, idx) => {
+        if (typeof item === 'string') return addVerse(idx + 1, item);
+        addVerse(item?.ayah ?? item?.aya ?? item?.verse ?? item?.number ?? item?.nomor ?? (idx + 1), pickText(item));
+      });
+      return map;
+    }
+
+    if (typeof raw === 'object') {
+      const list = raw.verses || raw.ayahs || raw.ayat || raw.data || raw.translations;
+      if (Array.isArray(list)) {
+        list.forEach((item, idx) => {
+          if (typeof item === 'string') return addVerse(idx + 1, item);
+          addVerse(item?.ayah ?? item?.aya ?? item?.verse ?? item?.number ?? item?.nomor ?? (idx + 1), pickText(item));
+        });
+        return map;
+      }
+      const trObj = raw.translations || raw.terjemah || raw.ayat;
+      if (trObj && typeof trObj === 'object' && !Array.isArray(trObj)) {
+        Object.entries(trObj).forEach(([k, v]) => {
+          addVerse(k, typeof v === 'string' ? v : pickText(v));
+        });
+      }
+    }
+    return map;
+  }
+
+  async function loadKemenagSurah(surahNo) {
+    const s = parseInt(surahNo, 10);
+    if (!s || s < 1 || s > 114) return new Map();
+    if (kemenagCache.has(s)) return kemenagCache.get(s);
+    try {
+      const res = await fetch(`${KEMENAG_DIR}${s}.json`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const parsed = extractKemenagVersesMap(json);
+      kemenagCache.set(s, parsed);
+      return parsed;
+    } catch (err) {
+      console.warn('Gagal memuat terjemah Kemenag surah ' + s + ':', err);
+      return new Map();
+    }
+  }
+
+  async function renderKemenagTranslationForCurrentPage() {
+    if (!kemenagOpen || !canOpenKemenagTranslation()) {
+      syncKemenagTranslationBtn();
+      return;
+    }
+    const seq = ++kemenagRenderSeq;
+    const metaEl = document.getElementById('kemenag-tr-meta');
+    const listEl = document.getElementById('kemenag-tr-list');
+    if (!metaEl || !listEl) return;
+
+    const pairs = [];
+    const seen = new Set();
+    (flatWords || []).forEach(w => {
+      const parts = String(w?.location || '').split(':');
+      const s = parseInt(parts[0], 10);
+      const a = parseInt(parts[1], 10);
+      if (!s || !a) return;
+      const key = `${s}:${a}`;
+      if (!seen.has(key)) { seen.add(key); pairs.push({ s, a, key }); }
+    });
+
+    if (!pairs.length) {
+      metaEl.textContent = `Terjemah Kemenag • Hal. ${currentPage}`;
+      listEl.innerHTML = '<p class="text-[10px] text-slate-400 italic">Belum ada ayat pada halaman ini.</p>';
+      return;
+    }
+
+    const surahNos = [...new Set(pairs.map(p => p.s))];
+    metaEl.textContent = `Memuat terjemah Kemenag • Hal. ${currentPage}...`;
+    listEl.innerHTML = '<p class="text-[10px] text-slate-400">Mengambil data surah...</p>';
+
+    await Promise.all(surahNos.map(s => loadKemenagSurah(s)));
+    if (seq !== kemenagRenderSeq || !kemenagOpen || !canOpenKemenagTranslation()) return;
+
+    const surahName = (no) => (SURAHS.find(x => x[0] === Number(no)) || [0, 'Surah ' + no])[1];
+    const rows = [];
+    let missingCount = 0;
+
+    pairs.forEach(({ s, a }) => {
+      const map = kemenagCache.get(s);
+      const text = map?.get(a);
+      if (!text) { missingCount++; return; }
+      rows.push(`<div class="bg-white border border-slate-200/80 rounded-xl px-2.5 py-1.5"><span class="font-mono font-extrabold text-teal-700 mr-1">${s}:${a}</span><span class="text-[9px] text-slate-400 font-bold mr-1">(${escHtml(surahName(s))})</span><span>${escHtml(text)}</span></div>`);
+    });
+
+    metaEl.textContent = `Terjemah Kemenag • Hal. ${currentPage} (${rows.length} ayat)`;
+    if (!rows.length) {
+      listEl.innerHTML = `<p class="text-[10px] text-amber-700 italic">File terjemah (${surahNos.map(n => n + '.json').join(', ')}) belum ditemukan di <code>data/kemenag-surat/</code>.</p>`;
+    } else {
+      listEl.innerHTML = rows.join('') + (missingCount ? `<p class="text-[9px] text-slate-400 italic">${missingCount} ayat tidak ditemukan di JSON.</p>` : '');
+    }
+    if (typeof syncBottomBarMetrics === 'function') syncBottomBarMetrics();
+  }
+
+  function syncBottomBarMetrics() {
+    const bar = document.getElementById('mj-bottombar');
+    if (bar) document.documentElement.style.setProperty('--mj-bottom-h', (bar.offsetHeight || 0) + 'px');
+  }
+
+  // Hook ringan ke fungsi yang sudah ada tanpa mengubah alur utamanya
+  const _origToggleMic = toggleMic;
+  toggleMic = function patchedToggleMic() {
+    const r = _origToggleMic.apply(this, arguments);
+    if (micOn && kemenagOpen) {
+      kemenagOpen = false;
+      kemenagRenderSeq++;
+    }
+    syncKemenagTranslationBtn();
+    return r;
+  };
+
+  const _origToggleRK = toggleReverseKaraoke;
+  toggleReverseKaraoke = async function patchedToggleRK() {
+    const r = await _origToggleRK.apply(this, arguments);
+    syncKemenagTranslationBtn();
+    if (kemenagOpen) renderKemenagTranslationForCurrentPage();
+    return r;
+  };
+
+  const _origSetSessionPillar = setSessionPillar;
+  setSessionPillar = async function patchedSetSessionPillar() {
+    const r = await _origSetSessionPillar.apply(this, arguments);
+    syncKemenagTranslationBtn();
+    if (kemenagOpen) renderKemenagTranslationForCurrentPage();
+    return r;
+  };
+
+  const _origLoadQPC2Page = loadQPC2Page;
+  loadQPC2Page = async function patchedLoadQPC2Page() {
+    const r = await _origLoadQPC2Page.apply(this, arguments);
+    syncKemenagTranslationBtn();
+    if (kemenagOpen) renderKemenagTranslationForCurrentPage();
+    return r;
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(syncKemenagTranslationBtn, 250);
+  });
 </script>
 </body>
 </html>
