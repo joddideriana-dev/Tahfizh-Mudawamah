@@ -570,7 +570,7 @@
             <div class="border-b border-slate-100 pb-2.5 flex items-center justify-between gap-2">
               <div>
                 <h3 class="font-bold text-xs text-slate-800 flex items-center gap-1.5"><span>⏰</span> Manajemen Waktu Hafalan</h3>
-                <p class="text-[10px] text-slate-400">Rekomendasi adaptif sesuai Tahfizh Mudawamah &amp; capaianmu di Rekap.</p>
+                <p class="text-[10px] text-slate-400">Rekomendasi adaptif, estimasi 1 &amp; 30 juz, serta mode target.</p>
               </div>
               <button type="button" onclick="toggleTimePlanForm()" id="btn-toggle-tp-form" class="text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 px-2.5 py-1 rounded-xl">Ubah Komitmen</button>
             </div>
@@ -583,6 +583,7 @@
               </div>
               <p id="tp-rec-title" class="text-xs font-extrabold text-slate-800">-</p>
               <p id="tp-rec-reason" class="text-[11px] text-slate-600 leading-relaxed">-</p>
+              <div id="tp-rec-est-strip" class="hidden rounded-xl bg-white/80 border border-teal-100 px-2.5 py-1.5 text-[10px] text-teal-900 font-semibold">-</div>
               <div id="tp-rec-bars" class="space-y-1.5 pt-1"></div>
               <button type="button" id="tp-rec-cta" onclick="applyTimePlanAction()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm">
                 🚀 Mulai Sesi Sesuai Rekomendasi
@@ -605,10 +606,39 @@
               </div>
             </div>
 
-            <!-- FORM KUISIONER / UPDATE KOMITMEN -->
+            <!-- ESTIMASI SELESAI & PETA JALAN (TERINTEGRASI DENGAN KOMITMEN) -->
+            <div id="tp-estimate-box" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">📊 Estimasi &amp; Jadwal</span>
+                <span id="tp-pace-badge" class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">Standar</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-center">
+                <div class="bg-white p-2.5 rounded-2xl border border-teal-100">
+                  <p class="text-[9px] text-teal-700 font-bold uppercase">Est. 1 Juz Tuntas</p>
+                  <p id="tp-est-1juz-val" class="text-sm font-black text-teal-800 mt-0.5">- Hari</p>
+                  <p id="tp-est-1juz-date" class="text-[9px] text-slate-500 mt-0.5">-</p>
+                </div>
+                <div class="bg-white p-2.5 rounded-2xl border border-amber-100">
+                  <p class="text-[9px] text-amber-800 font-bold uppercase">Est. 30 Juz Khatam</p>
+                  <p id="tp-est-30juz-val" class="text-sm font-black text-amber-700 mt-0.5">- Bln</p>
+                  <p id="tp-est-30juz-date" class="text-[9px] text-slate-500 mt-0.5">-</p>
+                </div>
+              </div>
+              <div id="tp-est-note" class="text-[10px] text-slate-600 leading-relaxed bg-white rounded-xl border border-slate-100 p-2">-</div>
+              <div id="tp-milestones-list" class="space-y-1"></div>
+            </div>
+
+            <!-- FORM KUISIONER / UPDATE KOMITMEN (BERANGKAT DARI WAKTU ATAU TARGET) -->
             <div id="tp-form-box" class="hidden pt-3 border-t border-slate-100 space-y-3">
-              <div>
-                <p class="text-[11px] font-bold text-slate-700 mb-1.5">1. Komitmen waktu hafalan per hari</p>
+              <!-- PILIH MODE PERENCANAAN -->
+              <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-2xl text-[10px] font-bold gap-1">
+                <button type="button" id="tp-mode-btn-waktu" onclick="tpSelectPlanMode('waktu')" class="py-2 rounded-xl bg-white text-teal-700 shadow-sm">⏱️ Dari Waktu</button>
+                <button type="button" id="tp-mode-btn-target" onclick="tpSelectPlanMode('target')" class="py-2 rounded-xl text-slate-500">🎯 Dari Target</button>
+              </div>
+
+              <!-- INPUT MODE 1: DARI WAKTU KOMITMEN -->
+              <div id="tp-mode-waktu-panel" class="space-y-2">
+                <p class="text-[11px] font-bold text-slate-700">1. Komitmen waktu hafalan per hari</p>
                 <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                   <button type="button" data-tp-min="15" onclick="tpSelectMinutes(15)" class="tp-min-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">15 menit</button>
                   <button type="button" data-tp-min="30" onclick="tpSelectMinutes(30)" class="tp-min-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">30 menit</button>
@@ -617,8 +647,39 @@
                   <button type="button" data-tp-min="90" onclick="tpSelectMinutes(90)" class="tp-min-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">90 menit</button>
                   <button type="button" data-tp-min="120" onclick="tpSelectMinutes(120)" class="tp-min-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">120+ mnt</button>
                 </div>
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                  <label for="tp-custom-min" class="text-[10px] font-bold text-slate-600">Atau ketik manual (menit/hari)</label>
+                  <input id="tp-custom-min" type="number" min="15" max="360" value="30" oninput="tpCustomMinutesChanged(this.value)" class="w-16 bg-white border border-slate-300 rounded-lg py-1 text-center text-xs font-extrabold text-teal-700">
+                </div>
               </div>
 
+              <!-- INPUT MODE 2: DARI TARGET DURASI -->
+              <div id="tp-mode-target-panel" class="hidden space-y-2">
+                <p class="text-[11px] font-bold text-slate-700">1. Tentukan target selesai (estimasi)</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                    <label for="tp-target-scope" class="text-[9px] font-bold text-slate-500 block">Target Cakupan</label>
+                    <select id="tp-target-scope" onchange="tpUpdateTargetPreview()" class="w-full bg-transparent text-xs font-extrabold text-slate-800 focus:outline-none">
+                      <option value="1">1 Juz</option>
+                      <option value="30" selected>30 Juz</option>
+                    </select>
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                    <label for="tp-target-months" class="text-[9px] font-bold text-slate-500 block">Dalam Waktu (Bulan)</label>
+                    <input id="tp-target-months" type="number" min="1" max="120" value="24" oninput="tpUpdateTargetPreview()" class="w-full bg-transparent text-xs font-extrabold text-teal-700 focus:outline-none">
+                  </div>
+                </div>
+                <div id="tp-target-preview" class="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-2.5 space-y-1 text-[10px] text-slate-700">
+                  <div class="flex justify-between items-center">
+                    <span class="font-bold text-indigo-900">Kebutuhan Harian:</span>
+                    <span id="tp-tgt-daily-min" class="font-black text-indigo-700">- mnt/hari</span>
+                  </div>
+                  <div id="tp-tgt-feasibility" class="font-bold text-[10px]">-</div>
+                  <div id="tp-tgt-breakdown" class="text-[10px] text-slate-600">-</div>
+                </div>
+              </div>
+
+              <!-- SLOT WAKTU -->
               <div>
                 <p class="text-[11px] font-bold text-slate-700 mb-1.5">2. Slot waktu utama paling realistis (bisa lebih dari 1)</p>
                 <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -630,6 +691,7 @@
                 </div>
               </div>
 
+              <!-- KONDISI HAFALAN -->
               <div>
                 <p class="text-[11px] font-bold text-slate-700 mb-1.5">3. Kondisi hafalanmu saat ini</p>
                 <select id="tp-stage" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
@@ -639,16 +701,47 @@
                 </select>
               </div>
 
-              <div>
-                <p class="text-[11px] font-bold text-slate-700 mb-1.5">4. Gaya perjalanan tahfizh</p>
-                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
-                  <button type="button" data-tp-style="Istiqomah" onclick="tpSelectStyle('Istiqomah')" class="tp-style-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">🌱 Santai Istiqomah</button>
-                  <button type="button" data-tp-style="Intensif" onclick="tpSelectStyle('Intensif')" class="tp-style-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">⚡ Intensif</button>
+              <!-- GAYA PERJALANAN & HARI AKTIF -->
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <p class="text-[11px] font-bold text-slate-700 mb-1">4. Gaya perjalanan</p>
+                  <div class="grid grid-cols-2 gap-1 text-[10px] font-bold">
+                    <button type="button" data-tp-style="Istiqomah" onclick="tpSelectStyle('Istiqomah')" class="tp-style-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">🌱 Santai</button>
+                    <button type="button" data-tp-style="Intensif" onclick="tpSelectStyle('Intensif')" class="tp-style-btn py-2 rounded-xl border bg-slate-50 text-slate-600 border-slate-200">⚡ Intensif</button>
+                  </div>
+                </div>
+                <div>
+                  <p class="text-[11px] font-bold text-slate-700 mb-1">5. Hari aktif / pekan</p>
+                  <select id="tp-days-per-week" onchange="tpDraft.daysPerWeek = Number(this.value) || 6; tpUpdateTargetPreview();" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[11px] font-bold text-slate-800">
+                    <option value="5">5 hari / pekan</option>
+                    <option value="6" selected>6 hari / pekan</option>
+                    <option value="7">7 hari / pekan</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- MODEL HITUNG & KECEPATAN -->
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <p class="text-[11px] font-bold text-slate-700 mb-1">6. Model estimasi</p>
+                  <select id="tp-calc-model" onchange="tpDraft.calcModel = this.value; tpUpdateTargetPreview();" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-[10px] font-bold text-slate-800">
+                    <option value="konservatif">Konservatif (+ beban muraja'ah)</option>
+                    <option value="linear">Cepat (ziyadah + ulang 7h)</option>
+                  </select>
+                </div>
+                <div>
+                  <p class="text-[11px] font-bold text-slate-700 mb-1">7. Kecepatan hafal</p>
+                  <select id="tp-pace-preset" onchange="tpDraft.pacePreset = this.value; tpUpdateTargetPreview();" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-[10px] font-bold text-slate-800">
+                    <option value="auto">Otomatis (data riil)</option>
+                    <option value="santai">Santai (±50 mnt/hal)</option>
+                    <option value="sedang">Sedang (±40 mnt/hal)</option>
+                    <option value="cepat">Cepat (±30 mnt/hal)</option>
+                  </select>
                 </div>
               </div>
 
               <button type="button" onclick="saveTimePlan()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md">
-                💾 Simpan Komitmen &amp; Perbarui Rekomendasi
+                💾 Simpan Komitmen &amp; Perbarui Estimasi
               </button>
             </div>
 
@@ -3571,15 +3664,30 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
      - Kuisioner komitmen awal / update kapan saja lewat menu burger
      - Rekomendasi adaptif membaca data riil di tab Rekap / Mutqin / Ulang 7 Hari
      - Aturan: juz tuntas tetapi belum mutqin -> belum boleh ziyadah juz baru
+     - Estimasi 1 Juz & 30 Juz (Konservatif + beban muraja'ah / Cepat)
+     - Kalibrasi otomatis dari data riil setoran (bila tersedia)
+     - Mode "Dari Target" dengan indikator kelayakan & peta jalan milestone
      - Welcome Card otomatis sekali sehari saat membuka aplikasi
      ===================================================================== */
   const TP_KEY_PREFIX = 'mudawamah_time_plan_';
   const TP_SEEN_PREFIX = 'mudawamah_time_welcome_seen_';
-  let tpDraft = { minutes: 30, slots: ["Ba'da Subuh"], stage: 'baru', style: 'Istiqomah' };
+  let tpDraft = {
+    minutes: 30,
+    slots: ["Ba'da Subuh"],
+    stage: 'baru',
+    style: 'Istiqomah',
+    planMode: 'waktu',       // 'waktu' | 'target'
+    targetScope: 30,         // 1 | 30
+    targetMonths: 24,
+    daysPerWeek: 6,
+    calcModel: 'konservatif', // 'konservatif' | 'linear'
+    pacePreset: 'auto'       // 'auto' | 'santai' | 'sedang' | 'cepat'
+  };
   let tpCurrentAction = { pillar: 'Ziyadah', page: 1 };
 
   function tpStorageKey() { return TP_KEY_PREFIX + (currentUser?.id || 'guest'); }
   function tpSeenKey() { return TP_SEEN_PREFIX + (currentUser?.id || 'guest'); }
+
   function loadTimePlan() {
     try {
       const raw = localStorage.getItem(tpStorageKey());
@@ -3591,16 +3699,156 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
         slots: Array.isArray(p.slots) && p.slots.length ? p.slots : ["Ba'da Subuh"],
         stage: p.stage || 'baru',
         style: p.style || 'Istiqomah',
+        planMode: p.planMode === 'target' ? 'target' : 'waktu',
+        targetScope: Number(p.targetScope) === 1 ? 1 : 30,
+        targetMonths: Math.max(1, Number(p.targetMonths) || 24),
+        daysPerWeek: Math.min(7, Math.max(5, Number(p.daysPerWeek) || 6)),
+        calcModel: p.calcModel === 'linear' ? 'linear' : 'konservatif',
+        pacePreset: ['auto', 'santai', 'sedang', 'cepat'].includes(p.pacePreset) ? p.pacePreset : 'auto',
         updatedAt: p.updatedAt || null
       };
     } catch (_) { return null; }
   }
 
+  function tpFmtDate(daysFromNow) {
+    const d = new Date();
+    d.setDate(d.getDate() + Math.max(0, Math.ceil(daysFromNow)));
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /* Kalibrasi kecepatan ziyadah (menit per halaman) */
+  function tpGetPaceMinsPerPage(plan) {
+    const preset = plan?.pacePreset || 'auto';
+    if (preset === 'santai') return { minsPerPage: 50, label: 'Santai (50 mnt/hal)' };
+    if (preset === 'sedang') return { minsPerPage: 40, label: 'Sedang (40 mnt/hal)' };
+    if (preset === 'cepat') return { minsPerPage: 30, label: 'Cepat (30 mnt/hal)' };
+
+    // Auto: coba ukur dari riwayat ziyadah yang punya durasi/catatan, fallback ke default gaya
+    const logs = Array.isArray(userLogs) ? userLogs : [];
+    const zLogs = logs.filter(l => l.pillar === 'Ziyadah' && parseFloat(l.portion_value || 0) >= 0.25);
+    const timed = [];
+    zLogs.forEach(l => {
+      const m = String(l.notes || '').match(/(\d+)\s*menit/i);
+      const pv = parseFloat(l.portion_value || 0);
+      if (m && pv > 0) timed.push(Number(m[1]) / pv);
+    });
+    if (timed.length >= 3) {
+      const avg = Math.min(75, Math.max(20, Math.round(timed.reduce((a, b) => a + b, 0) / timed.length)));
+      return { minsPerPage: avg, label: `Otomatis (${avg} mnt/hal)` };
+    }
+    const base = plan?.style === 'Intensif' ? 32 : 42;
+    return { minsPerPage: base, label: `Standar ${plan?.style || 'Istiqomah'} (${base} mnt/hal)` };
+  }
+
+  /* Beban muraja'ah harian (menit) berdasarkan jumlah juz mutqin */
+  function tpMurajaahNeedMinutes(mutqinCount) {
+    if (mutqinCount <= 0) return 0;
+    if (mutqinCount <= 10) return 40;
+    if (mutqinCount <= 20) return 80;
+    return 120;
+  }
+
+  /* Simulasi estimasi selesai 1 juz & 30 juz */
+  function tpSimulateSchedule(plan, overrideMins) {
+    const dailyMin = Math.max(15, Number(overrideMins ?? plan?.minutes) || 30);
+    const daysPerWeek = Math.min(7, Math.max(5, Number(plan?.daysPerWeek) || 6));
+    const weekFactor = 7 / daysPerWeek;
+    const calcModel = plan?.calcModel === 'linear' ? 'linear' : 'konservatif';
+    const pace = tpGetPaceMinsPerPage(plan);
+    const minsPerPage = pace.minsPerPage;
+
+    const achieved = (typeof getMutqinAchievedJuz === 'function') ? getMutqinAchievedJuz() : [];
+    const M0 = achieved.length;
+    const remainJuz = Math.max(0, 30 - M0);
+
+    // Simulasi per juz dari M0+1 s.d. 30
+    let totalActiveDays = 0;
+    let days1Juz = 0;
+    let firstPagesPerDay = 0;
+    const milestones = [];
+
+    const simCount = Math.max(1, remainJuz);
+    for (let k = 0; k < simCount; k++) {
+      const currentMutqin = M0 + k;
+      const mqNeed = (calcModel === 'konservatif') ? tpMurajaahNeedMinutes(currentMutqin) : 0;
+      // Porsi ziyadah efektif (minimal 10 mnt/hari agar progres tetap jalan via cicilan)
+      const zMin = Math.max(10, dailyMin - mqNeed);
+      const pagesPerDay = zMin / minsPerPage;
+      const zDays = Math.ceil(20 / pagesPerDay);
+      const juzTotalDays = zDays + 7; // Wajib >= 7 hari Ulang 7 Hari
+
+      if (k === 0) {
+        days1Juz = Math.ceil(juzTotalDays * weekFactor);
+        firstPagesPerDay = pagesPerDay;
+      }
+      totalActiveDays += juzTotalDays;
+
+      const targetJuzNum = currentMutqin + 1;
+      if (targetJuzNum <= 30 && (k === 0 || targetJuzNum === 5 || targetJuzNum === 10 || targetJuzNum === 20 || targetJuzNum === 30)) {
+        const calDays = Math.ceil(totalActiveDays * weekFactor);
+        milestones.push({ juz: targetJuzNum, calDays, date: tpFmtDate(calDays) });
+      }
+    }
+
+    const totalCalDays30 = remainJuz === 0 ? 0 : Math.ceil(totalActiveDays * weekFactor);
+    return {
+      dailyMin,
+      daysPerWeek,
+      calcModel,
+      paceLabel: pace.label,
+      minsPerPage,
+      mutqinDone: M0,
+      remainJuz,
+      firstPagesPerDay,
+      days1Juz,
+      date1Juz: remainJuz === 0 ? 'Sudah 30 Juz' : tpFmtDate(days1Juz),
+      totalCalDays30,
+      months30: (totalCalDays30 / 30).toFixed(1),
+      date30Juz: remainJuz === 0 ? 'Sudah Khatam' : tpFmtDate(totalCalDays30),
+      milestones
+    };
+  }
+
+  /* Cari kebutuhan menit/hari dari target durasi (binary search atas tpSimulateSchedule) */
+  function tpSolveMinutesForTarget(plan) {
+    const scope = Number(plan?.targetScope) === 1 ? 1 : 30;
+    const months = Math.max(1, Number(plan?.targetMonths) || 24);
+    const targetDays = months * 30;
+
+    let lo = 15, hi = 360, best = 360;
+    for (let i = 0; i < 16; i++) {
+      const mid = Math.round((lo + hi) / 2);
+      const sim = tpSimulateSchedule(plan, mid);
+      const actual = scope === 1 ? sim.days1Juz : sim.totalCalDays30;
+      if (actual <= targetDays) { best = mid; hi = mid - 1; }
+      else { lo = mid + 1; }
+    }
+    const check = tpSimulateSchedule(plan, best);
+    const feasible = (scope === 1 ? check.days1Juz : check.totalCalDays30) <= targetDays;
+    let level = 'realistis';
+    let badge = '🟢 Realistis & Seimbang';
+    let color = 'text-emerald-700';
+    if (!feasible || best > 180) { level = 'padat'; badge = '🔴 Terlalu Padat — pertimbangkan perpanjang target'; color = 'text-rose-600'; }
+    else if (best > 120) { level = 'berat'; badge = '🟡 Berat — butuh disiplin tinggi & slot tambahan'; color = 'text-amber-700'; }
+    return { minutesNeeded: best, feasible, level, badge, color, sim: check, targetDays, scope, months };
+  }
+
   function tpPaintForm() {
+    const isTarget = tpDraft.planMode === 'target';
+    const bW = document.getElementById('tp-mode-btn-waktu');
+    const bT = document.getElementById('tp-mode-btn-target');
+    if (bW) bW.className = !isTarget ? 'py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'py-2 rounded-xl text-slate-500';
+    if (bT) bT.className = isTarget ? 'py-2 rounded-xl bg-white text-teal-700 shadow-sm' : 'py-2 rounded-xl text-slate-500';
+    document.getElementById('tp-mode-waktu-panel')?.classList.toggle('hidden', isTarget);
+    document.getElementById('tp-mode-target-panel')?.classList.toggle('hidden', !isTarget);
+
     document.querySelectorAll('.tp-min-btn').forEach(b => {
       const active = Number(b.dataset.tpMin) === Number(tpDraft.minutes);
       b.className = 'tp-min-btn py-2 rounded-xl border ' + (active ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200');
     });
+    const cm = document.getElementById('tp-custom-min');
+    if (cm && Number(cm.value) !== Number(tpDraft.minutes)) cm.value = String(tpDraft.minutes);
+
     document.querySelectorAll('.tp-slot-btn').forEach(b => {
       const active = tpDraft.slots.includes(b.dataset.tpSlot);
       b.className = 'tp-slot-btn px-2.5 py-1.5 rounded-xl border ' + (active ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-slate-50 text-slate-600 border-slate-200');
@@ -3609,11 +3857,29 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
       const active = b.dataset.tpStyle === tpDraft.style;
       b.className = 'tp-style-btn py-2 rounded-xl border ' + (active ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200');
     });
-    const st = document.getElementById('tp-stage');
-    if (st) st.value = tpDraft.stage || 'baru';
+    const st = document.getElementById('tp-stage'); if (st) st.value = tpDraft.stage || 'baru';
+    const ts = document.getElementById('tp-target-scope'); if (ts) ts.value = String(tpDraft.targetScope || 30);
+    const tm = document.getElementById('tp-target-months'); if (tm) tm.value = String(tpDraft.targetMonths || 24);
+    const dw = document.getElementById('tp-days-per-week'); if (dw) dw.value = String(tpDraft.daysPerWeek || 6);
+    const md = document.getElementById('tp-calc-model'); if (md) md.value = tpDraft.calcModel || 'konservatif';
+    const pp = document.getElementById('tp-pace-preset'); if (pp) pp.value = tpDraft.pacePreset || 'auto';
+
+    if (isTarget) tpUpdateTargetPreview();
   }
 
-  function tpSelectMinutes(m) { tpDraft.minutes = Number(m) || 30; tpPaintForm(); }
+  function tpSelectPlanMode(mode) {
+    tpDraft.planMode = mode === 'target' ? 'target' : 'waktu';
+    tpPaintForm();
+  }
+  function tpSelectMinutes(m) { tpDraft.minutes = Math.max(15, Number(m) || 30); tpPaintForm(); }
+  function tpCustomMinutesChanged(v) {
+    const n = Math.max(15, Math.min(360, parseInt(v, 10) || 30));
+    tpDraft.minutes = n;
+    document.querySelectorAll('.tp-min-btn').forEach(b => {
+      const active = Number(b.dataset.tpMin) === n;
+      b.className = 'tp-min-btn py-2 rounded-xl border ' + (active ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200');
+    });
+  }
   function tpToggleSlot(slot) {
     if (!slot) return;
     if (tpDraft.slots.includes(slot)) {
@@ -3625,6 +3891,23 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
   function tpSelectStyle(style) { tpDraft.style = style === 'Intensif' ? 'Intensif' : 'Istiqomah'; tpPaintForm(); }
 
+  function tpUpdateTargetPreview() {
+    const ts = document.getElementById('tp-target-scope');
+    const tm = document.getElementById('tp-target-months');
+    if (ts) tpDraft.targetScope = Number(ts.value) === 1 ? 1 : 30;
+    if (tm) tpDraft.targetMonths = Math.max(1, Math.min(120, Number(tm.value) || 24));
+    const solved = tpSolveMinutesForTarget(tpDraft);
+
+    const dmEl = document.getElementById('tp-tgt-daily-min');
+    const fEl = document.getElementById('tp-tgt-feasibility');
+    const brEl = document.getElementById('tp-tgt-breakdown');
+    if (dmEl) dmEl.textContent = `${solved.minutesNeeded} mnt/hari`;
+    if (fEl) { fEl.textContent = solved.badge; fEl.className = 'font-bold text-[10px] ' + solved.color; }
+    if (brEl) {
+      brEl.textContent = `Ritme awal: ±${solved.sim.firstPagesPerDay.toFixed(2)} hal/hari ziyadah • Est. 1 juz: ${solved.sim.days1Juz} hari • ${solved.sim.daysPerWeek} hari/pekan.`;
+    }
+  }
+
   function toggleTimePlanForm(forceOpen) {
     const box = document.getElementById('tp-form-box');
     const btn = document.getElementById('btn-toggle-tp-form');
@@ -3634,17 +3917,39 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     if (btn) btn.textContent = willOpen ? 'Tutup Form' : 'Ubah Komitmen';
     if (willOpen) {
       const saved = loadTimePlan();
-      if (saved) tpDraft = { minutes: saved.minutes, slots: saved.slots.slice(), stage: saved.stage, style: saved.style };
+      if (saved) tpDraft = { ...tpDraft, ...saved, slots: saved.slots.slice() };
       tpPaintForm();
     }
   }
 
   function saveTimePlan() {
-    const st = document.getElementById('tp-stage');
-    if (st) tpDraft.stage = st.value || 'baru';
-    const data = { minutes: Number(tpDraft.minutes) || 30, slots: tpDraft.slots.slice(), stage: tpDraft.stage, style: tpDraft.style, updatedAt: new Date().toISOString() };
+    const st = document.getElementById('tp-stage'); if (st) tpDraft.stage = st.value || 'baru';
+    const dw = document.getElementById('tp-days-per-week'); if (dw) tpDraft.daysPerWeek = Number(dw.value) || 6;
+    const md = document.getElementById('tp-calc-model'); if (md) tpDraft.calcModel = md.value === 'linear' ? 'linear' : 'konservatif';
+    const pp = document.getElementById('tp-pace-preset'); if (pp) tpDraft.pacePreset = pp.value || 'auto';
+
+    let finalMinutes = Number(tpDraft.minutes) || 30;
+    if (tpDraft.planMode === 'target') {
+      const solved = tpSolveMinutesForTarget(tpDraft);
+      finalMinutes = solved.minutesNeeded;
+      tpDraft.minutes = finalMinutes;
+    }
+
+    const data = {
+      minutes: finalMinutes,
+      slots: tpDraft.slots.slice(),
+      stage: tpDraft.stage,
+      style: tpDraft.style,
+      planMode: tpDraft.planMode,
+      targetScope: tpDraft.targetScope,
+      targetMonths: tpDraft.targetMonths,
+      daysPerWeek: tpDraft.daysPerWeek,
+      calcModel: tpDraft.calcModel,
+      pacePreset: tpDraft.pacePreset,
+      updatedAt: new Date().toISOString()
+    };
     try { localStorage.setItem(tpStorageKey(), JSON.stringify(data)); } catch (_) {}
-    showToast('Komitmen waktu berhasil disimpan!');
+    showToast(`Komitmen ${finalMinutes} mnt/hari disimpan & estimasi diperbarui!`);
     toggleTimePlanForm(false);
     renderTimePlanTab();
   }
@@ -3672,7 +3977,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     // Aturan slide 11: yang menahan juz baru HANYA juz yang sudah tuntas tetapi belum mutqin
     const mutqinJuzList = getMutqinAchievedJuz();
     const stageMutqin = plan?.stage === 'mutqin';
-    const M = mutqinJuzList.length || (stageMutqin ? 1 : 0);   // hafalan mutqin di luar aplikasi: dianggap 1-10 juz
+    const M = mutqinJuzList.length || (stageMutqin ? 1 : 0);
     const zPages = new Set();
     logs.filter(l => l.pillar === 'Ziyadah').forEach(l => { const a = Number(l.page_start || l.page), b = Number(l.page_end || a); for (let p = a; p && p <= b; p++) zPages.add(p); });
     const covers = (a, b) => { for (let p = a; p <= b; p++) if (!zPages.has(p)) return false; return true; };
@@ -3687,11 +3992,11 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     const targetJuz = tuntas[0] || 1;
     const ziyadahAllowed = !khatam && !juzBaru;
 
-    // Waktu dari kewajiban: 1 juz = 40-45 menit (slide 9); muraja'ah sesuai jumlah juz mutqin (slide 12)
+    // Waktu dari kewajiban: 1 juz = 40-45 menit; muraja'ah sesuai jumlah juz mutqin
     const nMq = M === 0 ? 0 : (M <= 10 ? 1 : (M <= 20 ? 2 : 3));
     const needU = juzBaru ? 45 : 0, needM = nMq * 45;
     const uMin = Math.min(needU, totalMin), mMin = Math.min(needM, totalMin - uMin), sisa = totalMin - uMin - mMin;
-    const zMin = ziyadahAllowed ? Math.min(sisa, 60) : 0;   // 30 menit ≈ ½ halaman, maksimal target 1 halaman
+    const zMin = ziyadahAllowed ? Math.min(sisa, 60) : 0;
     const zTarget = zMin >= 60 ? '1 halaman' : (zMin >= 30 ? '½ halaman' : 'sesuai kemampuan');
 
     const parts = [], alloc = [];
@@ -3728,8 +4033,9 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
 
   function renderTimePlanTab() {
-    const plan = loadTimePlan();
-    const rec = computeTimeRecommendation(plan || tpDraft);
+    const plan = loadTimePlan() || tpDraft;
+    const rec = computeTimeRecommendation(plan);
+    const sim = tpSimulateSchedule(plan);
     tpCurrentAction = rec.action || { pillar: 'Ziyadah', page: 1 };
 
     const badge = document.getElementById('tp-rec-badge');
@@ -3737,14 +4043,46 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     const slotEl = document.getElementById('tp-rec-slot'); if (slotEl) slotEl.textContent = rec.slot;
     const titleEl = document.getElementById('tp-rec-title'); if (titleEl) titleEl.textContent = rec.title;
     const reasonEl = document.getElementById('tp-rec-reason'); if (reasonEl) reasonEl.textContent = rec.reason;
-    const barsEl = document.getElementById('tp-rec-bars'); if (barsEl) barsEl.innerHTML = renderAllocBars(rec.alloc, (plan || tpDraft).minutes);
+    const estStrip = document.getElementById('tp-rec-est-strip');
+    if (estStrip) {
+      estStrip.textContent = sim.remainJuz === 0
+        ? '👑 Alhamdulillah, 30 juz sudah mutqin. Fokus jaga muraja'ah harian.'
+        : `📅 Estimasi: Juz berikutnya tuntas ±${sim.date1Juz} (${sim.days1Juz} hari) • 30 Juz ±${sim.date30Juz}`;
+      estStrip.classList.remove('hidden');
+    }
+    const barsEl = document.getElementById('tp-rec-bars'); if (barsEl) barsEl.innerHTML = renderAllocBars(rec.alloc, plan.minutes);
     const ctaEl = document.getElementById('tp-rec-cta'); if (ctaEl) ctaEl.textContent = `🚀 Mulai ${rec.action.pillar} (Hal. ${rec.action.page})`;
 
-    const sumMin = document.getElementById('tp-sum-min'); if (sumMin) sumMin.textContent = `${(plan || tpDraft).minutes} mnt`;
-    const sumStyle = document.getElementById('tp-sum-style'); if (sumStyle) sumStyle.textContent = (plan || tpDraft).style;
+    const sumMin = document.getElementById('tp-sum-min'); if (sumMin) sumMin.textContent = `${plan.minutes} mnt`;
+    const sumStyle = document.getElementById('tp-sum-style'); if (sumStyle) sumStyle.textContent = plan.style;
     const sumZ = document.getElementById('tp-sum-ziyadah'); if (sumZ) { sumZ.textContent = rec.ziyadahAllowed ? 'Boleh' : 'Belum boleh'; sumZ.className = 'text-xs font-extrabold mt-0.5 ' + (rec.ziyadahAllowed ? 'text-emerald-700' : 'text-rose-600'); }
 
-    if (!plan) toggleTimePlanForm(true);
+    // Estimasi & Peta Jalan
+    const pb = document.getElementById('tp-pace-badge'); if (pb) pb.textContent = sim.paceLabel;
+    const e1v = document.getElementById('tp-est-1juz-val'); if (e1v) e1v.textContent = sim.remainJuz === 0 ? 'Tuntas' : `${sim.days1Juz} Hari`;
+    const e1d = document.getElementById('tp-est-1juz-date'); if (e1d) e1d.textContent = `Est. ${sim.date1Juz}`;
+    const e30v = document.getElementById('tp-est-30juz-val'); if (e30v) e30v.textContent = sim.remainJuz === 0 ? 'Khatam' : (sim.totalCalDays30 >= 60 ? `${sim.months30} Bln` : `${sim.totalCalDays30} Hari`);
+    const e30d = document.getElementById('tp-est-30juz-date'); if (e30d) e30d.textContent = `Est. ${sim.date30Juz}`;
+    const eNote = document.getElementById('tp-est-note');
+    if (eNote) {
+      eNote.innerHTML = sim.remainJuz === 0
+        ? 'Seluruh 30 juz sudah tercatat mutqin.'
+        : `Model <b>${sim.calcModel === 'konservatif' ? 'Konservatif (+ beban muraja'ah)' : 'Cepat (ziyadah + ulang 7h)'}</b> • <b>${sim.daysPerWeek} hari/pekan</b> • Sisa <b>${sim.remainJuz} juz</b>. `
+          + `Perkiraan ini bersifat dinamis dan dapat berubah sesuai konsistensi &amp; kecepatan setoranmu.`;
+    }
+    const msBox = document.getElementById('tp-milestones-list');
+    if (msBox) {
+      msBox.innerHTML = sim.milestones.length
+        ? `<p class="text-[9px] font-bold text-slate-400 uppercase pt-1">Milestone Perkiraan:</p>` + sim.milestones.map(m =>
+            `<div class="flex justify-between items-center bg-white border border-slate-100 rounded-lg px-2.5 py-1 text-[10px]">
+              <span class="font-bold text-slate-700">Juz ${m.juz} Mutqin</span>
+              <span class="font-mono text-teal-700 font-bold">${m.date} <span class="text-slate-400 font-normal">(${m.calDays}h)</span></span>
+            </div>`
+          ).join('')
+        : '';
+    }
+
+    if (!loadTimePlan()) toggleTimePlanForm(true);
   }
 
   function applyTimePlanAction() {
@@ -3774,15 +4112,18 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     greet.textContent = `Assalamu'alaikum, ${currentUser.full_name || 'Santri'}!`;
     if (!plan) {
       title.textContent = 'Atur Komitmen Waktu Hafalanmu';
-      body.innerHTML = `<p>Yuk luangkan 1 menit untuk mengisi kuisioner singkat komitmen hafalan harian. Aplikasi akan menyusun rekomendasi waktu otomatis sesuai metode <b>Tahfizh Mudawamah</b> dan capaianmu di tab Rekap.</p>`;
+      body.innerHTML = `<p>Yuk luangkan 1 menit untuk mengisi kuisioner singkat komitmen hafalan harian. Aplikasi akan menyusun rekomendasi waktu &amp; estimasi selesai 1 juz serta 30 juz otomatis.</p>`;
       bars.innerHTML = '';
       if (btnStart) btnStart.textContent = 'Isi Kuisioner';
       tpCurrentAction = null;
     } else {
       const rec = computeTimeRecommendation(plan);
+      const sim = tpSimulateSchedule(plan);
       tpCurrentAction = rec.action;
       title.textContent = rec.title;
-      body.innerHTML = `<p>Komitmenmu: <b>${plan.minutes} menit/hari</b> (${escHtml(rec.slot)}).</p><p>${escHtml(rec.reason)}</p>`;
+      body.innerHTML = `<p>Komitmenmu: <b>${plan.minutes} menit/hari</b> (${escHtml(rec.slot)}).</p>`
+        + `<p>${escHtml(rec.reason)}</p>`
+        + (sim.remainJuz > 0 ? `<p class="text-teal-700 font-bold">Est. 1 juz: ${sim.date1Juz} • 30 juz: ${sim.date30Juz}</p>` : '');
       bars.innerHTML = renderAllocBars(rec.alloc, plan.minutes);
       if (btnStart) btnStart.textContent = `Mulai ${rec.action.pillar}`;
     }
