@@ -4046,7 +4046,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     const estStrip = document.getElementById('tp-rec-est-strip');
     if (estStrip) {
       estStrip.textContent = sim.remainJuz === 0
-        ? '👑 Alhamdulillah, 30 juz sudah mutqin. Fokus jaga muraja'ah harian.'
+        ? "👑 Alhamdulillah, 30 juz sudah mutqin. Fokus jaga muraja'ah harian."
         : `📅 Estimasi: Juz berikutnya tuntas ±${sim.date1Juz} (${sim.days1Juz} hari) • 30 Juz ±${sim.date30Juz}`;
       estStrip.classList.remove('hidden');
     }
@@ -4067,7 +4067,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     if (eNote) {
       eNote.innerHTML = sim.remainJuz === 0
         ? 'Seluruh 30 juz sudah tercatat mutqin.'
-        : `Model <b>${sim.calcModel === 'konservatif' ? 'Konservatif (+ beban muraja'ah)' : 'Cepat (ziyadah + ulang 7h)'}</b> • <b>${sim.daysPerWeek} hari/pekan</b> • Sisa <b>${sim.remainJuz} juz</b>. `
+        : `Model <b>${sim.calcModel === 'konservatif' ? "Konservatif (+ beban muraja'ah)" : 'Cepat (ziyadah + ulang 7h)'}</b> • <b>${sim.daysPerWeek} hari/pekan</b> • Sisa <b>${sim.remainJuz} juz</b>. `
           + `Perkiraan ini bersifat dinamis dan dapat berubah sesuai konsistensi &amp; kecepatan setoranmu.`;
     }
     const msBox = document.getElementById('tp-milestones-list');
