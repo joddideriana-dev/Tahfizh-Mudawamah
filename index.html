@@ -470,12 +470,6 @@
             <div id="voice-monitor" class="w-full min-h-[26px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-0.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
               <span id="sim-input-display" class="text-slate-400 text-[11px] font-sans" dir="ltr">Monitor suara (otomatis)...</span>
             </div>
-            <div class="grid gap-1.5 items-end" style="grid-template-columns: 2.4fr 1fr 1fr 1fr;">
-              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-extrabold py-3.5 rounded-2xl text-[15px] shadow-md shadow-teal-600/30">🎙️ Mic</button>
-              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">👁️ Intip</button>
-              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">✓ Buka</button>
-              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">↻ Ulangi</button>
-            </div>
             <div id="kemenag-translation-panel" class="hidden max-h-44 overflow-y-auto rounded-2xl border border-teal-200 bg-slate-50 px-3 py-2 space-y-1.5 text-left">
               <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
                 <span id="kemenag-tr-meta" class="text-[10px] font-extrabold text-teal-800">Terjemah Kemenag (ID)</span>
@@ -483,9 +477,15 @@
               </div>
               <div id="kemenag-tr-list" class="space-y-1.5 text-[11px] text-slate-700 leading-relaxed"></div>
             </div>
-            <button type="button" id="btn-terjemah" onclick="toggleKemenagTranslation()" class="w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">
-              📖 Terjemah Kemenag (ID)
+            <div id="mic-controls" class="grid gap-1.5" style="grid-template-columns: 2.4fr 1fr 1fr 1fr; grid-template-rows: 27px 27px;">
+              <button type="button" id="btn-mic" style="grid-row: 1 / span 2;" onclick="toggleMic()" class="bg-teal-600 text-white font-extrabold rounded-2xl text-[15px] shadow-md shadow-teal-600/30">🎙️ Mic</button>
+              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold rounded-xl text-[10px] px-0.5">👁️ Intip</button>
+              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold rounded-xl text-[10px] px-0.5">✓ Buka</button>
+              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold rounded-xl text-[10px] px-0.5">↻ Ulangi</button>
+              <button type="button" id="btn-terjemah" onclick="toggleKemenagTranslation()" style="grid-column: 2 / span 3; grid-row: 2;" class="rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">
+              📖 Terjemah
             </button>
+            </div>
           </div>
         </section>
 
@@ -2410,7 +2410,7 @@
             clearTimeout(sttWatchdog);
             if (micPausedForModal) return;
             if (micOn && !micStopRequested) { sttDownAt = sttDownAt || Date.now(); micRestartCount++; lastInterimWordsCount = 0; utteranceMatched = false; setTimeout(() => { if (micOn && !micStopRequested && !micPausedForModal) { try { startRecognitionInstance(); } catch (_) {} } }, micRestartCount > 40 ? 300 : 40); return; }
-            if (micOn) { micOn = false; btn.textContent = '🎙️ Mic'; st.textContent = 'Mic berhenti'; playUnexpectedMicDisconnectBeep(); autoSaveSessionIfNeeded('disconnect'); }
+            if (micOn) { micOn = false; btn.textContent = '🎙️ Mic'; st.textContent = 'Mic berhenti'; playUnexpectedMicDisconnectBeep(); autoSaveSessionIfNeeded('disconnect'); syncRkLock(); }
           };
           recognition = rec; rec.start();
         };
@@ -4193,16 +4193,16 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     btn.disabled = !allowed;
     btn.setAttribute('aria-disabled', String(!allowed));
     if (!allowed) {
-      btn.className = 'w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-[11px] opacity-60 cursor-not-allowed';
-      btn.textContent = '🔒 Terjemah Kemenag (ID) — Matikan Mic dulu';
+      btn.className = 'rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-[10px] opacity-60 cursor-not-allowed';
+      btn.textContent = '🔒 Terjemah (Mic ON)';
       btn.title = 'Saat Mic ON di Ziyadah, Ulang 7 Hari, atau Mutqin, terjemah tidak bisa dibuka.';
     } else if (kemenagOpen) {
-      btn.className = 'w-full py-1.5 rounded-xl bg-teal-600 text-white font-bold text-[11px] shadow-sm';
-      btn.textContent = '📖 Sembunyikan Terjemah Kemenag (ID)';
+      btn.className = 'rounded-xl bg-teal-600 text-white font-bold text-[10px] shadow-sm';
+      btn.textContent = '📖 Tutup Terjemah';
       btn.title = 'Sembunyikan terjemah Kemenag';
     } else {
-      btn.className = 'w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]';
-      btn.textContent = '📖 Terjemah Kemenag (ID)';
+      btn.className = 'rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px]';
+      btn.textContent = '📖 Terjemah';
       btn.title = 'Buka terjemah Kemenag (tersedia saat Tilawah atau Mic OFF)';
     }
     if (typeof syncBottomBarMetrics === 'function') syncBottomBarMetrics();
@@ -4231,14 +4231,14 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     const pickText = (obj) => {
       if (!obj || typeof obj !== 'object') return '';
       return String(
-        obj.translation_id ?? obj.translation ?? obj.terjemah ?? obj.terjemahan ??
+        obj.translation_aya_text ?? obj.translation_id ?? obj.translation ?? obj.terjemah ?? obj.terjemahan ??
         obj.text_id ?? obj.text ?? obj.arti ?? obj.id ?? ''
       ).trim();
     };
 
     const addVerse = (ayahNum, text) => {
       const a = parseInt(ayahNum, 10);
-      const t = String(text || '').trim();
+      const t = String(text || '').replace(/<[^>]*>/g, '').trim();
       if (a > 0 && t) map.set(a, t);
     };
 
@@ -4346,14 +4346,17 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
 
   // Hook ringan ke fungsi yang sudah ada tanpa mengubah alur utamanya
-  const _origToggleMic = toggleMic;
-  toggleMic = function patchedToggleMic() {
-    const r = _origToggleMic.apply(this, arguments);
-    if (micOn && kemenagOpen) {
-      kemenagOpen = false;
-      kemenagRenderSeq++;
+  // syncRkLock dipanggil setiap status mic berubah (mulai, stop, error)
+  const _origSyncRkLock = syncRkLock;
+  let kemenagLastAllowed = null;
+  syncRkLock = function patchedSyncRkLock() {
+    const r = _origSyncRkLock.apply(this, arguments);
+    const allowed = canOpenKemenagTranslation();
+    if (allowed !== kemenagLastAllowed) {
+      kemenagLastAllowed = allowed;
+      if (!allowed) kemenagRenderSeq++;
+      syncKemenagTranslationBtn();
     }
-    syncKemenagTranslationBtn();
     return r;
   };
 
