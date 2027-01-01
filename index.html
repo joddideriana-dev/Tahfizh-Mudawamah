@@ -4488,6 +4488,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
   window.usStart = async () => {
     if (micOn) toggleMic();
+    requestScreenWakeLock();
     // prioritas: data <5 soal, lalu paling lama tidak diuji; seri diacak
     const juz = getMutqinAchievedJuz().map(j => {
       const r = window.usHistory.filter(x => x.juz === j);
@@ -4504,12 +4505,12 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     const q = await pick(g.juz[g.no % g.juz.length]);
     if (g !== game) return;
     if (!q) return body(box(`<p>Soal gagal disiapkan. Periksa koneksi.</p>${btn('Coba lagi', 'usRetry()', true)}`));
-    g.q = q; g.used.add(q.e.key); g.help = 0; g.said = []; g.pause = 0; g.last = 0; g.words = q.next.flatMap(x => x._words);
+    g.q = q; g.used.add(q.e.key); g.help = 0; g.said = []; g.text = ''; g.pause = 0; g.last = 0; g.words = q.next.flatMap(x => x._words);
     draw();
   }
   function draw() {
     const g = game;
-    body(box(`<p class="font-bold">Soal ${g.no + 1} dari 5, streak ${g.streak}</p><p dir="rtl" class="font-arabic text-2xl leading-loose text-right">${esc(g.q.e._words.join(' '))}</p><p class="font-bold">${g.q.sim ? 'Ayat mirip: sambung ' + g.q.next.length + ' ayat setelahnya.' : 'Sambung 1 ayat setelahnya.'}</p><p>Mic berhenti sendiri setelah bacaan selesai.</p><div id="us-hint" class="font-bold text-amber-700"></div><p id="us-heard" dir="rtl" class="min-h-[2rem] text-slate-500 text-right"></p>`)
+    body(box(`<p class="font-bold">Soal ${g.no + 1} dari 5, streak ${g.streak}</p><p dir="rtl" class="font-arabic text-2xl leading-loose text-right">${esc(g.q.e._words.join(' '))}</p><p class="font-bold">${g.q.sim ? 'Ayat mirip: sambung ' + g.q.next.length + ' ayat setelahnya.' : 'Sambung 1 ayat setelahnya.'}</p><p>Mic berhenti sendiri setelah bacaan selesai atau Anda diam beberapa detik.</p><div id="us-hint" class="font-bold text-amber-700"></div><p id="us-heard" dir="rtl" class="min-h-[2rem] text-slate-500 text-right"></p><p id="us-count" class="text-[10px] text-slate-400"></p>`)
       + btn('🎙️ Mulai bicara', 'usMic()', true, 'us-mic') + btn('Selesai, nilai jawaban', 'usGrade()', true, 'us-done')
       + `<div class="grid grid-cols-2 gap-2">${btn('Bantuan', 'usHelp()')}${btn('Tidak hafal', 'usGrade(true)')}${btn('Ulangi (mic bermasalah)', 'usRetry()')}${btn('Keluar ronde', 'usHome()')}</div>`);
     $('us-done').disabled = true;
@@ -4541,9 +4542,11 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
           g.said[base + i] = alts.reduce((best, a) => match(g.words, before + ' ' + a) > match(g.words, before + ' ' + best) ? a : best, alts[0]);
         }
         $('us-heard').textContent = g.said.join(' '); $('us-done').disabled = false;
-        clearTimeout(timer);
-        const delay = stopDelay(g.words, g.said.join(' '));
-        if (delay) timer = setTimeout(() => { if (listening && g === game && q === g.q) usGrade(); }, delay);
+        const text = g.said.join(' '), hit = match(g.words, text);
+        $('us-count').textContent = `${hit} dari ${g.words.length} kata cocok`;
+        if (text === g.text) return;
+        g.text = text; clearTimeout(timer);
+        timer = setTimeout(() => { if (g === game && q === g.q) usGrade(); }, stopDelay(g.words, text));
       };
       rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(ev.error)) { listening = false; $('us-mic').textContent = '🎙️ Coba lagi'; showToast('Mic bermasalah: ' + ev.error, true); } };
       rec.onend = () => { if (listening && g === game && q === g.q) setTimeout(() => { if (listening && q === g.q) start(); }, 100); };
@@ -4562,22 +4565,25 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
   function match(words, speech) {
     const exp = words.map(fold), said = speech.split(/\s+/).map(fold).filter(Boolean);
-    let prev = new Array(said.length + 1).fill(0);
+    let prev = new Array(said.length + 1).fill(0), back = prev;
     exp.forEach((w, i) => {
       const cur = [0], muq = matchMuqathaah(speech, words[i]);
       for (let j = 1; j <= said.length; j++) cur[j] = Math.max(prev[j], cur[j - 1], near(w, said[j - 1]) ? prev[j - 1] + 1 : 0);
+      for (let j = 2; j <= said.length; j++) if (near(w, said[j - 2] + said[j - 1])) cur[j] = Math.max(cur[j], prev[j - 2] + 1);
+      if (i) { const two = exp[i - 1] + w; for (let j = 1; j <= said.length; j++) if (near(two, said[j - 1])) cur[j] = Math.max(cur[j], back[j - 1] + 2); }
+      back = prev;
       if (muq) for (let j = 0; j <= said.length; j++) cur[j] = Math.max(cur[j], prev[j] + 1);
       prev = cur;
     });
     return prev[said.length];
   }
 
-  // selesai: kata terakhir terdengar (1,2 dtk), atau ≥70% lalu diam 4 dtk
+  // lengkap: 1 dtk; sebagian besar: 3 dtk hening; selain itu: 7 dtk hening
   function stopDelay(words, speech) {
-    const n = words.length, hit = match(words, speech);
-    const tail = speech.trim().split(/\s+/).slice(-2).map(fold), last = fold(words[n - 1]);
-    if (hit === n || (hit >= 0.7 * n && tail.some(w => near(w, last)))) return 1200;
-    return hit >= 0.7 * n ? 4000 : 0;
+    const n = words.length, hit = match(words, speech), last = fold(words[n - 1]);
+    const t = speech.trim().split(/\s+/).map(fold), tail = [t[t.length - 1], t[t.length - 2], (t[t.length - 2] || '') + t[t.length - 1]];
+    if (hit === n || (hit >= 0.6 * n && tail.some(w => w && near(w, last)))) return 1000;
+    return hit >= 0.6 * n ? 3000 : 7000;
   }
 
   window.usGrade = async giveUp => {
@@ -4611,9 +4617,13 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   };
 
   window.usHome = () => { stopMic(); home(); };
-  window.usOpen = () => { closeMenu(); if (micOn) toggleMic(); $('us-page').classList.remove('hidden'); home(); };
-  window.usClose = () => { stopMic(); game = null; $('us-page').classList.add('hidden'); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && listening) usMic(); });
+  window.usOpen = () => { closeMenu(); if (micOn) toggleMic(); requestScreenWakeLock(); $('us-page').classList.remove('hidden'); home(); };
+  window.usClose = () => { releaseScreenWakeLock(); stopMic(); game = null; $('us-page').classList.add('hidden'); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (listening) usMic(); }
+    else if (!$('us-page').classList.contains('hidden')) requestScreenWakeLock();
+  });
+  document.addEventListener('pointerdown', () => { if (!$('us-page').classList.contains('hidden')) requestScreenWakeLock(); });
 })();
 </script>
 </body>
