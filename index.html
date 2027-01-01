@@ -2502,6 +2502,7 @@
       const totalPortion = parseFloat(Math.max(0.05, sessionPagesCompleted + (sessionPagesCompleted > 0 ? ((pageCounted || unread) ? 0 : revealed.size / Math.max(1, flatWords.length)) : coverage)).toFixed(2));
       const autoSummary = `Otomatis (${isAuto ? 'Auto-Save' : 'Manual'}): ${pageRangeLabel}, Putaran ${sessionRepeat}x, Salah ${sessionMistakes}, Intip ${sessionPeeks}`;
       if (!unread && sessionPillar === 'Ziyadah' && (passDirty || (!reverseKaraoke && !revealed.size))) ziyadahDirtyPages.add(currentPage);   // bantuan / teks terlihat
+      if (window.zyMarkPartial) zyMarkPartial();
       const ziyadahExcluded = [...ziyadahDirtyPages].filter(p => !ziyadahCleanPages.has(p));
       const pillarAtSave = sessionPillar, grp = pillarGroup(pillarAtSave);
       let roundCompleted = false;
@@ -2521,9 +2522,10 @@
         const notes = (extraNotes ? `${autoSummary} | Catatan: ${extraNotes}` : autoSummary) + segNote + (pillarAtSave === 'Ziyadah' && ziyadahExcluded.length ? ` | Tidak bersih hal: ${ziyadahExcluded.join(',')}` : '') + ` | Huruf: ${main ? sessionLetters : 0}` + (main ? mistakeDetailForCommit() : '');
         return { user_id: currentUser.id, pillar: pillarAtSave, surah: `QS. ${surahName}`, juz: g.juz, page: to, page_start: from, page_end: to, portion_value: segs.length > 1 ? done.length : totalPortion, repetition_count: sessionRepeat, mistakes_count: sessionMistakes, quality: autoQuality, notes };
       });
+      if (window.zyRows) zyRows(rows);
       const { data: inserted, error } = await sb.from('tahfizh_logs').insert(rows).select();
       if (error) { showToast("Gagal simpan: " + error.message, true); return null; }
-      completedPages.clear();
+      completedPages.clear(); if (window.zyDone) zyDone();
       if (inserted?.length) { lastSavedLogId = inserted[inserted.length - 1].id; sessionMistakeItems.forEach(m => { if (!m.logId) m.logId = lastSavedLogId; }); }
       sessionLetters = 0;
       const mistakesSaved = sessionMistakes, peeksSaved = sessionPeeks;
@@ -4626,5 +4628,136 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   document.addEventListener('pointerdown', () => { if (!$('us-page').classList.contains('hidden')) requestScreenWakeLock(); });
 })();
 </script>
+<script>window.addEventListener('load', () => {
+(() => {
+  let R = null, vol = 0, finished = false, pageL = new Map();
+  const read = new Map(), done = new Set();   // lokasi kata -> porsi halaman; ayat selesai
+  const ayKey = l => { const p = String(l).split(':'); return +p[0] * 1000 + +p[1]; };
+  const len = w => normalizeArabic(w || '').replace(/[^\u0621-\u064A\u0671]/g, '').length;
+  const on = () => R && sessionPillar === 'Ziyadah' && !tilawahMode && currentPage >= R.aPage && currentPage <= R.bPage;
+
+  const render0 = window.renderPage;
+  window.renderPage = function (...a) {
+    const out = render0.apply(this, a);
+    if (on()) {
+      let first = flatWords.findIndex(w => ayKey(w.location) >= R.a);
+      if (first < 0) first = flatWords.length;
+      for (let i = 0; i < first; i++) revealed.add(i);   // ayat sebelumnya tampil, tidak dihitung
+      if (cursorIdx < first) cursorIdx = first;
+      fastRender();
+    }
+    return out;
+  };
+
+  const count0 = window.countLetters;
+  window.countLetters = function (i) {
+    if (sessionPillar !== 'Ziyadah' || tilawahMode) return count0(i);
+    const w = flatWords[i]; if (!w || (on() && ayKey(w.location) > R.b)) return;
+    count0(i);
+    const total = flatWords.reduce((n, x) => n + len(x.word), 0) || 1, part = len(w.word) / total;
+    vol += part; read.set(w.location, part);
+    const k = ayKey(w.location);
+    let next = flatWords.slice(i + 1).find(x => len(x.word));
+    if (!next) next = (pageCache[currentPage + 1]?.lines || []).flatMap(r => r.words || []).find(x => len(x.word));
+    if (!next || ayKey(next.location) !== k) {
+      done.add(k);
+      if (on() && k === R.b && !finished) { finished = true; showToast('Putaran selesai. Tekan Ulangi untuk kembali ke ayat awal.'); }
+    }
+  };
+
+  const adv0 = window.checkAndTriggerAutoNextPage;
+  window.checkAndTriggerAutoNextPage = function (...a) {
+    if (!on()) return adv0.apply(this, a);
+    advancePastNonWords();
+    const full = flatWords.length && ayKey(flatWords[0].location) >= R.a;
+    const beyond = flatWords.some(w => ayKey(w.location) > R.b);
+    if (currentPage === R.bPage && (beyond || cursorIdx >= flatWords.length)) {
+      if (full && !beyond && cursorIdx >= flatWords.length) completedPages.add(currentPage);
+      return;
+    }
+    const p = currentPage, out = adv0.apply(this, a);
+    if (!full) completedPages.delete(p);
+    return out;
+  };
+
+  const reset0 = window.resetPage;
+  window.resetPage = function (inc = false) {
+    finished = false;
+    if (!(inc && on())) return reset0(inc);
+    clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null;
+    reset0(inc);
+    if (currentPage !== R.aPage) loadQPC2Page(R.aPage, true);
+  };
+
+  /* ---- dipanggil saat menyimpan ---- */
+  const oldAyat = () => new Set(userLogs.flatMap(l => (String(l.notes || '').match(/Ayat: ([\d:,]+)/)?.[1] || '').split(',')));
+  window.zyMarkPartial = () => {
+    if (R && sessionPillar === 'Ziyadah' && (R.partA || R.partB)) {
+      if (R.partA) { ziyadahDirtyPages.add(R.aPage); ziyadahCleanPages.delete(R.aPage); }
+      if (R.partB) { ziyadahDirtyPages.add(R.bPage); ziyadahCleanPages.delete(R.bPage); }
+    }
+  };
+  window.zyRows = rows => {
+    if (rows[0]?.pillar !== 'Ziyadah' || !vol) return;
+    const main = rows[rows.length - 1], old = oldAyat();
+    const baru = [...done].map(k => `${Math.floor(k / 1000)}:${k % 1000}`).filter(k => !old.has(k));
+    const hb = [...read].reduce((n, [loc, v]) => n + (baru.includes(loc.split(':').slice(0, 2).join(':')) ? v : 0), 0);
+    rows.forEach(r => { r.portion_value = 0.01; });
+    main.portion_value = +(vol / Math.max(1, main.repetition_count || 1)).toFixed(2) || 0.01;
+    main.notes += ` | Bacaan: ${vol.toFixed(2)} hal | Baru: ${hb.toFixed(2)}` + (baru.length ? ` | Ayat: ${baru.join(',')}` : '');
+  };
+  window.zyDone = () => { vol = 0; read.clear(); done.clear(); };
+
+  /* ---- pemilih rentang di menu ▲ ---- */
+  async function pageOf(s, a) {
+    const from = (SURAHS.find(x => x[0] === s) || [])[2];
+    for (let p = from; p && p <= 604; p++) {
+      await simLoadPages([p]);
+      const w = (pageCache[p]?.lines || []).flatMap(r => r.words || []);
+      if (w.some(x => x.location === `${s}:${a}:1`)) return { p, w };
+      if (w.some(x => +x.location.split(':')[0] > s)) break;
+    }
+    return null;
+  }
+  const box = document.createElement('div');
+  box.className = 'mx-1 mb-2 p-3 rounded-2xl border border-teal-200 bg-teal-50 text-slate-700 text-xs space-y-2';
+  const opts = SURAHS.map(x => `<option value="${x[0]}">${x[0]}. ${x[1]}</option>`).join('');
+  const row = (id, t) => `<div class="flex items-center gap-1.5"><b class="w-10">${t}</b><select id="zy-s${id}" class="flex-1 min-w-0 rounded-lg border p-1.5 bg-white">${opts}</select><span>ayat</span><input id="zy-a${id}" type="number" min="1" value="1" class="w-16 rounded-lg border p-1.5 bg-white"></div>`;
+  box.innerHTML = `<b>🌱 Rentang hafalan Ziyadah</b>${row(1, 'Awal')}${row(2, 'Akhir')}<p id="zy-info"></p><div class="flex gap-2"><button type="button" id="zy-ok" class="flex-1 py-2 rounded-xl bg-teal-600 text-white font-bold">Terapkan</button><button type="button" id="zy-off" class="px-3 rounded-xl bg-white font-bold">Hapus</button></div>`;
+  document.getElementById('mj-sheet-quick').before(box);
+  const $ = id => document.getElementById(id);
+  $('zy-s1').onchange = e => { $('zy-s2').value = e.target.value; };
+  $('zy-ok').onclick = async () => {
+    const s = +$('zy-s1').value, a = +$('zy-a1').value, t = +$('zy-s2').value, b = +$('zy-a2').value;
+    if (t * 1000 + b < s * 1000 + a) return showToast('Ayat akhir harus setelah ayat awal.', true);
+    $('zy-info').textContent = 'Mencari halaman…';
+    const x = await pageOf(s, a), y = await pageOf(t, b);
+    if (!x || !y) { $('zy-info').textContent = ''; return showToast('Ayat tidak ditemukan. Periksa nomor ayat atau koneksi.', true); }
+    const A = s * 1000 + a, B = t * 1000 + b;
+    R = { a: A, b: B, aPage: x.p, bPage: y.p, partA: x.w.some(w => ayKey(w.location) < A), partB: y.w.some(w => ayKey(w.location) > B) };
+    finished = false;
+    $('zy-info').textContent = `Aktif: ${s}:${a} sampai ${t}:${b}, hal ${x.p}–${y.p}`;
+    await loadQPC2Page(x.p, hasUnsavedProgress); reset0(false);
+  };
+  $('zy-off').onclick = () => { R = null; $('zy-info').textContent = ''; reset0(false); };
+  setInterval(() => box.classList.toggle('hidden', sessionPillar !== 'Ziyadah'), 400);
+
+  /* ---- kartu Hafalan Baru ---- */
+  const card = document.createElement('div');
+  card.className = 'bg-white rounded-2xl border border-slate-100 shadow-sm p-3 text-xs text-slate-700 space-y-1 mb-3';
+  const dash0 = window.updateDashboardUI;
+  window.updateDashboardUI = function (...a) {
+    const out = dash0.apply(this, a);
+    const z = userLogs.filter(l => l.pillar === 'Ziyadah' && /Baru: /.test(l.notes || ''));
+    const sum = days => z.filter(l => days === 0 ? dayKeyLocal(l.created_at) === dayKeyLocal(new Date()) : Date.now() - new Date(l.created_at) < days * 864e5)
+      .reduce((n, l) => n + +l.notes.match(/Baru: ([\d.]+)/)[1], 0).toFixed(2);
+    const rep = z.length ? Math.round(z.reduce((n, l) => n + (l.repetition_count || 1), 0) / z.length) : 0;
+    card.innerHTML = `<b>🌱 Hafalan Baru (halaman)</b><p>Hari ini <b>+${sum(0)}</b>, 30 hari <b>+${sum(30)}</b></p><p>Total sejak fitur dipasang: <b>${sum(1e5)}</b> dari 604. Rata-rata pengulangan: ${rep}×</p>`;
+    const anchor = $('kb-total')?.closest('.rounded-2xl');
+    if (anchor && !card.isConnected) anchor.before(card);
+    return out;
+  };
+})();
+});</script>
 </body>
 </html>
