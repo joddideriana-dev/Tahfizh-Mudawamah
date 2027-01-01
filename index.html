@@ -4488,7 +4488,11 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
   window.usStart = async () => {
     if (micOn) toggleMic();
-    const juz = getMutqinAchievedJuz().sort(() => Math.random() - 0.5);
+    // prioritas: data <5 soal, lalu paling lama tidak diuji; seri diacak
+    const juz = getMutqinAchievedJuz().map(j => {
+      const r = window.usHistory.filter(x => x.juz === j);
+      return { j, cukup: r.length >= 5 ? 1 : 0, last: r.length ? new Date(r[0].created_at).getTime() : 0, acak: Math.random() };
+    }).sort((a, b) => a.cukup - b.cukup || a.last - b.last || a.acak - b.acak).map(x => x.j);
     game = { juz, no: 0, scores: [], streak: 0, best: 0, clean: 0, used: new Set(), id: crypto.randomUUID(), t0: Date.now() };
     nextQuestion();
   };
