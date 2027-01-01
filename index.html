@@ -4436,7 +4436,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
       const [ans, rounds, badges] = await Promise.all(['sambung_jawaban', 'sambung_ronde', 'sambung_lencana'].map(t => fetchAll(t, true)));
       const list = getMutqinAchievedJuz();
       window.usHistory = ans; window.usBadges = badges.map(b => b.kode);
-      body(box(list.length ? `<p>5 soal dari juz Mutqin Anda. Sambung 3 ayat dengan suara. Tidak menambah rekap setoran.</p>${btn('Mulai ronde', 'usStart()', true)}` : '<p>🔒 Belum ada juz Mutqin. Tuntaskan satu juz hingga Mutqin untuk membuka game ini.</p>')
+      body(box(list.length ? `<p>5 soal dari juz Mutqin Anda. Sambung 1 ayat dengan suara (2 ayat jika mirip). Tidak menambah rekap setoran.</p>${btn('Mulai ronde', 'usStart()', true)}` : '<p>🔒 Belum ada juz Mutqin. Tuntaskan satu juz hingga Mutqin untuk membuka game ini.</p>')
         + box(`<h3 class="font-bold">Kekuatan juz</h3>${juzRows(ans, list) || '<p>Belum ada juz.</p>'}`)
         + box(`<h3 class="font-bold">Lencana</h3>${usBadges.map(k => `<p>${badgeName(k)}</p>`).join('') || '<p>Selesaikan ronde pertama untuk lencana pertama.</p>'}`)
         + box(`<h3 class="font-bold">Ayat yang perlu diulang</h3>${weakList(ans)}`)
@@ -4459,6 +4459,14 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   };
 
   /* ---------- soal ---------- */
+  const miripCache = new Map();
+  function mirip(e) {   // dibandingkan dengan seluruh Al-Qur'an
+    if (!miripCache.has(e.key)) miripCache.set(e.key, [...SIM.index.values()].some(c => {
+      if (c.key === e.key) return false;
+      const r = simCompare(e, c); return !!r && (r.score >= 0.6 || r.P >= 3);
+    }));
+    return miripCache.get(e.key);
+  }
   async function pick(juz) {
     const range = getJuzRange(juz);
     const old = weak(window.usHistory.filter(r => r.juz === juz));
@@ -4470,8 +4478,10 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
       const starts = again ? [SIM.index.get(again.surah + ':' + again.ayat)] : [...SIM.index.values()].filter(e => e.page === p).sort(() => Math.random() - 0.5);
       for (const e of starts) {
         if (!e || game?.used.has(e.key)) continue;
-        const next = [1, 2, 3].map(i => SIM.index.get(e.s + ':' + (e.a + i))).filter(x => x && x.page <= range.end);
-        if (next.length === 3 || (t > 6 && next.length)) return { juz, e: simData(e), next: next.map(simData) };
+        const next = [1, 2].map(i => SIM.index.get(e.s + ':' + (e.a + i))).filter(x => x && x.page <= range.end);
+        if (!next.length) continue;
+        const sim = mirip(simData(e)) || mirip(simData(next[0]));
+        return { juz, sim, e: simData(e), next: next.slice(0, sim ? 2 : 1).map(simData) };
       }
     }
     return null;
@@ -4484,7 +4494,10 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   };
   async function nextQuestion() {
     body(box('Menyiapkan soal…'));
-    const g = game, q = await pick(g.juz[g.no % g.juz.length]);
+    const g = game;
+    await simLoadPages(Array.from({ length: 604 }, (_, i) => i + 1), (d, n) => { if (g === game) body(box(`Menyiapkan data ayat mirip… ${d}/${n}`)); });
+    if (g !== game) return;
+    const q = await pick(g.juz[g.no % g.juz.length]);
     if (g !== game) return;
     if (!q) return body(box(`<p>Soal gagal disiapkan. Periksa koneksi.</p>${btn('Coba lagi', 'usRetry()', true)}`));
     g.q = q; g.used.add(q.e.key); g.help = 0; g.said = []; g.pause = 0; g.last = 0; g.words = q.next.flatMap(x => x._words);
@@ -4492,7 +4505,7 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
   function draw() {
     const g = game;
-    body(box(`<p class="font-bold">Soal ${g.no + 1} dari 5, streak ${g.streak}</p><p dir="rtl" class="font-arabic text-2xl leading-loose text-right">${esc(g.q.e._words.join(' '))}</p><p>Sambung ${g.q.next.length} ayat setelahnya.</p><div id="us-hint" class="font-bold text-amber-700"></div><p id="us-heard" dir="rtl" class="min-h-[2rem] text-slate-500 text-right"></p>`)
+    body(box(`<p class="font-bold">Soal ${g.no + 1} dari 5, streak ${g.streak}</p><p dir="rtl" class="font-arabic text-2xl leading-loose text-right">${esc(g.q.e._words.join(' '))}</p><p class="font-bold">${g.q.sim ? 'Ayat mirip: sambung ' + g.q.next.length + ' ayat setelahnya.' : 'Sambung 1 ayat setelahnya.'}</p><p>Mic berhenti sendiri setelah bacaan selesai.</p><div id="us-hint" class="font-bold text-amber-700"></div><p id="us-heard" dir="rtl" class="min-h-[2rem] text-slate-500 text-right"></p>`)
       + btn('🎙️ Mulai bicara', 'usMic()', true, 'us-mic') + btn('Selesai, nilai jawaban', 'usGrade()', true, 'us-done')
       + `<div class="grid grid-cols-2 gap-2">${btn('Bantuan', 'usHelp()')}${btn('Tidak hafal', 'usGrade(true)')}${btn('Ulangi (mic bermasalah)', 'usRetry()')}${btn('Keluar ronde', 'usHome()')}</div>`);
     $('us-done').disabled = true;
@@ -4504,11 +4517,12 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   window.usRetry = () => { stopMic(); nextQuestion(); };
 
   /* ---------- mikrofon (terpisah dari setoran) ---------- */
-  function stopMic() { listening = false; try { rec?.abort(); } catch (_) {} rec = null; }
+  let timer = null;
+  function stopMic() { clearTimeout(timer); listening = false; try { rec?.abort(); } catch (_) {} rec = null; }
   window.usMic = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return showToast('Browser tidak mendukung mic. Pakai Chrome.', true);
-    if (listening) { listening = false; rec?.stop(); $('us-mic').textContent = '🎙️ Lanjut bicara'; return; }
+    if (listening) { clearTimeout(timer); listening = false; rec?.stop(); $('us-mic').textContent = '🎙️ Lanjut bicara'; return; }
     listening = true; $('us-mic').textContent = '⏸️ Jeda'; game.last = 0;
     const g = game, q = g.q;
     const start = () => {
@@ -4523,6 +4537,9 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
           g.said[base + i] = alts.reduce((best, a) => match(g.words, before + ' ' + a) > match(g.words, before + ' ' + best) ? a : best, alts[0]);
         }
         $('us-heard').textContent = g.said.join(' '); $('us-done').disabled = false;
+        clearTimeout(timer);
+        const delay = stopDelay(g.words, g.said.join(' '));
+        if (delay) timer = setTimeout(() => { if (listening && g === game && q === g.q) usGrade(); }, delay);
       };
       rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(ev.error)) { listening = false; $('us-mic').textContent = '🎙️ Coba lagi'; showToast('Mic bermasalah: ' + ev.error, true); } };
       rec.onend = () => { if (listening && g === game && q === g.q) setTimeout(() => { if (listening && q === g.q) start(); }, 100); };
@@ -4549,6 +4566,14 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
       prev = cur;
     });
     return prev[said.length];
+  }
+
+  // selesai: kata terakhir terdengar (1,2 dtk), atau ≥70% lalu diam 4 dtk
+  function stopDelay(words, speech) {
+    const n = words.length, hit = match(words, speech);
+    const tail = speech.trim().split(/\s+/).slice(-2).map(fold), last = fold(words[n - 1]);
+    if (hit === n || (hit >= 0.7 * n && tail.some(w => near(w, last)))) return 1200;
+    return hit >= 0.7 * n ? 4000 : 0;
   }
 
   window.usGrade = async giveUp => {
