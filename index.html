@@ -4741,6 +4741,15 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   };
   $('zy-off').onclick = () => { R = null; $('zy-info').textContent = ''; reset0(false); };
   setInterval(() => box.classList.toggle('hidden', sessionPillar !== 'Ziyadah'), 400);
+  // kolom surat mengikuti dropdown halaman utama; isian dipertahankan selama suratnya sama
+  let lastSurah = 0;
+  function syncSurah() {
+    const sel = $('surah-select'), s = +sel.options[sel.selectedIndex]?.dataset.surahNo || sel.selectedIndex + 1;
+    if (on() || !s || s === lastSurah) return;
+    lastSurah = s; $('zy-s1').value = $('zy-s2').value = s; $('zy-a1').value = $('zy-a2').value = 1; $('zy-info').textContent = '';
+  }
+  $('mj-up').addEventListener('click', syncSurah);
+  $('surah-select').addEventListener('change', () => setTimeout(() => { lastSurah = 0; syncSurah(); }, 600));
 
   /* ---- kartu Hafalan Baru ---- */
   const card = document.createElement('div');
