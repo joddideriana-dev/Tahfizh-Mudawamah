@@ -470,6 +470,12 @@
             <div id="voice-monitor" class="w-full min-h-[26px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-0.5 text-sm text-right font-arabic text-teal-800 flex items-center justify-end overflow-hidden whitespace-nowrap" dir="rtl">
               <span id="sim-input-display" class="text-slate-400 text-[11px] font-sans" dir="ltr">Monitor suara (otomatis)...</span>
             </div>
+            <div class="grid gap-1.5 items-end" style="grid-template-columns: 2.4fr 1fr 1fr 1fr;">
+              <button type="button" id="btn-mic" onclick="toggleMic()" class="bg-teal-600 text-white font-extrabold py-3.5 rounded-2xl text-[15px] shadow-md shadow-teal-600/30">🎙️ Mic</button>
+              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">👁️ Intip</button>
+              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">✓ Buka</button>
+              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold py-2 rounded-xl text-[10px] px-0.5">↻ Ulangi</button>
+            </div>
             <div id="kemenag-translation-panel" class="hidden max-h-44 overflow-y-auto rounded-2xl border border-teal-200 bg-slate-50 px-3 py-2 space-y-1.5 text-left">
               <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
                 <span id="kemenag-tr-meta" class="text-[10px] font-extrabold text-teal-800">Terjemah Kemenag (ID)</span>
@@ -477,15 +483,9 @@
               </div>
               <div id="kemenag-tr-list" class="space-y-1.5 text-[11px] text-slate-700 leading-relaxed"></div>
             </div>
-            <div id="mic-controls" class="grid gap-1.5" style="grid-template-columns: 2.4fr 1fr 1fr 1fr; grid-template-rows: 27px 27px;">
-              <button type="button" id="btn-mic" style="grid-row: 1 / span 2;" onclick="toggleMic()" class="bg-teal-600 text-white font-extrabold rounded-2xl text-[15px] shadow-md shadow-teal-600/30">🎙️ Mic</button>
-              <button type="button" onclick="peekCurrent()" class="bg-amber-500 text-white font-bold rounded-xl text-[10px] px-0.5">👁️ Intip</button>
-              <button type="button" onclick="revealCurrent()" class="bg-indigo-600 text-white font-bold rounded-xl text-[10px] px-0.5">✓ Buka</button>
-              <button type="button" onclick="resetPage(true)" class="bg-emerald-700 text-white font-bold rounded-xl text-[10px] px-0.5">↻ Ulangi</button>
-              <button type="button" id="btn-terjemah" onclick="toggleKemenagTranslation()" style="grid-column: 2 / span 3; grid-row: 2;" class="rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">
-              📖 Terjemah
+            <button type="button" id="btn-terjemah" onclick="toggleKemenagTranslation()" class="w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">
+              📖 Terjemah Kemenag (ID)
             </button>
-            </div>
           </div>
         </section>
 
@@ -764,6 +764,7 @@
 
         <!-- TAB 4: SUPER ADMIN -->
         <section id="tab-admin" class="tab-content hidden bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+          <button type="button" onclick="usAdmin()" class="w-full py-2.5 rounded-2xl bg-teal-600 text-white font-bold text-xs">🎯 Board Uji Sambung</button>
           <div class="border-b border-slate-100 pb-3 flex justify-between items-start">
             <div><h3 class="font-bold text-xs text-slate-800">Panel Kontrol Super Admin</h3><p class="text-[10px] text-slate-400">Lisensi, promosi jualan, pengumuman, & master rapor.</p></div>
             <span class="text-[9px] bg-teal-50 text-teal-700 border border-teal-200 font-bold px-2 py-0.5 rounded-full">SUPER ADMIN</span>
@@ -895,6 +896,7 @@
           <div class="space-y-2">
             <button onclick="switchTab('tab-murajaah', this); closeMenu()" class="nav-btn text-teal-600 font-bold flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Muraja'ah</span><span class="block text-[10px] text-slate-400 font-normal">Setoran &amp; muraja'ah hafalan</span></span><span class="text-slate-300">›</span></button>
             <button onclick="switchTab('tab-mutqin', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Mutqin</span><span class="block text-[10px] text-slate-400 font-normal">Milestone juz mutqin</span></span><span class="text-slate-300">›</span></button>
+            <button type="button" onclick="usOpen()" class="text-slate-600 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm rounded-2xl px-3.5 py-3"><span class="text-lg">🎯</span><span class="flex-1"><span class="block font-bold">Uji Sambung Ayat</span><span class="block text-[10px] text-slate-400">Cek kekuatan juz Mutqin</span></span></button>
             <button onclick="switchTab('tab-stats', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Rekap</span><span class="block text-[10px] text-slate-400 font-normal">Statistik &amp; riwayat setoran</span></span><span class="text-slate-300">›</span></button>
             <button onclick="switchTab('tab-waktu', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Manajemen Waktu</span><span class="block text-[10px] text-slate-400 font-normal">Komitmen &amp; rekomendasi jadwal</span></span><span class="text-slate-300">›</span></button>
             <button id="nav-btn-admin" onclick="switchTab('tab-admin', this); closeMenu()" class="nav-btn text-slate-400 font-medium hidden flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Admin</span><span class="block text-[10px] text-slate-400 font-normal">Pengaturan &amp; data santri</span></span><span class="text-slate-300">›</span></button>
@@ -2410,7 +2412,7 @@
             clearTimeout(sttWatchdog);
             if (micPausedForModal) return;
             if (micOn && !micStopRequested) { sttDownAt = sttDownAt || Date.now(); micRestartCount++; lastInterimWordsCount = 0; utteranceMatched = false; setTimeout(() => { if (micOn && !micStopRequested && !micPausedForModal) { try { startRecognitionInstance(); } catch (_) {} } }, micRestartCount > 40 ? 300 : 40); return; }
-            if (micOn) { micOn = false; btn.textContent = '🎙️ Mic'; st.textContent = 'Mic berhenti'; playUnexpectedMicDisconnectBeep(); autoSaveSessionIfNeeded('disconnect'); syncRkLock(); }
+            if (micOn) { micOn = false; btn.textContent = '🎙️ Mic'; st.textContent = 'Mic berhenti'; playUnexpectedMicDisconnectBeep(); autoSaveSessionIfNeeded('disconnect'); }
           };
           recognition = rec; rec.start();
         };
@@ -4193,16 +4195,16 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     btn.disabled = !allowed;
     btn.setAttribute('aria-disabled', String(!allowed));
     if (!allowed) {
-      btn.className = 'rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-[10px] opacity-60 cursor-not-allowed';
-      btn.textContent = '🔒 Terjemah (Mic ON)';
+      btn.className = 'w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-[11px] opacity-60 cursor-not-allowed';
+      btn.textContent = '🔒 Terjemah Kemenag (ID) — Matikan Mic dulu';
       btn.title = 'Saat Mic ON di Ziyadah, Ulang 7 Hari, atau Mutqin, terjemah tidak bisa dibuka.';
     } else if (kemenagOpen) {
-      btn.className = 'rounded-xl bg-teal-600 text-white font-bold text-[10px] shadow-sm';
-      btn.textContent = '📖 Tutup Terjemah';
+      btn.className = 'w-full py-1.5 rounded-xl bg-teal-600 text-white font-bold text-[11px] shadow-sm';
+      btn.textContent = '📖 Sembunyikan Terjemah Kemenag (ID)';
       btn.title = 'Sembunyikan terjemah Kemenag';
     } else {
-      btn.className = 'rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px]';
-      btn.textContent = '📖 Terjemah';
+      btn.className = 'w-full py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]';
+      btn.textContent = '📖 Terjemah Kemenag (ID)';
       btn.title = 'Buka terjemah Kemenag (tersedia saat Tilawah atau Mic OFF)';
     }
     if (typeof syncBottomBarMetrics === 'function') syncBottomBarMetrics();
@@ -4231,14 +4233,14 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
     const pickText = (obj) => {
       if (!obj || typeof obj !== 'object') return '';
       return String(
-        obj.translation_aya_text ?? obj.translation_id ?? obj.translation ?? obj.terjemah ?? obj.terjemahan ??
+        obj.translation_id ?? obj.translation ?? obj.terjemah ?? obj.terjemahan ??
         obj.text_id ?? obj.text ?? obj.arti ?? obj.id ?? ''
       ).trim();
     };
 
     const addVerse = (ayahNum, text) => {
       const a = parseInt(ayahNum, 10);
-      const t = String(text || '').replace(/<[^>]*>/g, '').trim();
+      const t = String(text || '').trim();
       if (a > 0 && t) map.set(a, t);
     };
 
@@ -4346,17 +4348,14 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   }
 
   // Hook ringan ke fungsi yang sudah ada tanpa mengubah alur utamanya
-  // syncRkLock dipanggil setiap status mic berubah (mulai, stop, error)
-  const _origSyncRkLock = syncRkLock;
-  let kemenagLastAllowed = null;
-  syncRkLock = function patchedSyncRkLock() {
-    const r = _origSyncRkLock.apply(this, arguments);
-    const allowed = canOpenKemenagTranslation();
-    if (allowed !== kemenagLastAllowed) {
-      kemenagLastAllowed = allowed;
-      if (!allowed) kemenagRenderSeq++;
-      syncKemenagTranslationBtn();
+  const _origToggleMic = toggleMic;
+  toggleMic = function patchedToggleMic() {
+    const r = _origToggleMic.apply(this, arguments);
+    if (micOn && kemenagOpen) {
+      kemenagOpen = false;
+      kemenagRenderSeq++;
     }
+    syncKemenagTranslationBtn();
     return r;
   };
 
@@ -4387,6 +4386,206 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(syncKemenagTranslationBtn, 250);
   });
+</script>
+<div id="us-page" class="hidden fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-[60] overflow-y-auto bg-slate-50 text-slate-800">
+  <div class="sticky top-0 bg-teal-700 text-white flex justify-between items-center px-4 py-3" style="padding-top:calc(.75rem + env(safe-area-inset-top,0px))">
+    <h2 id="us-title" class="font-extrabold text-sm">Uji Sambung Ayat</h2>
+    <button type="button" onclick="usClose()" class="text-xs font-bold bg-white/15 rounded-xl px-3 py-1.5">Tutup</button>
+  </div>
+  <div id="us-body" class="p-3 space-y-3 pb-10 text-xs"></div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), esc = t => escHtml(String(t ?? ''));
+  const box = h => `<div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-3 space-y-2">${h}</div>`;
+  const btn = (label, fn, main, id = '') => `<button type="button" ${id ? `id="${id}"` : ''} onclick="${fn}" class="w-full py-2.5 rounded-xl font-bold disabled:opacity-40 ${main ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700'}">${label}</button>`;
+  const body = h => { $('us-body').innerHTML = h; $('us-page').scrollTop = 0; };
+  const surahName = s => (SURAHS.find(x => x[0] === s) || [])[1] || s;
+  const avg = a => Math.round(a.reduce((n, x) => n + x, 0) / a.length);
+  const BADGE = { ronde1: '🎯 Ronde pertama', mandiri: '💎 Satu ronde lancar tanpa bantuan', pulih: '🌱 Juz rapuh kembali kuat' };
+  const badgeName = k => BADGE[k] || `🏅 Juz ${k.split('-')[1]} Kuat`;
+  let game = null, rec = null, listening = false;
+
+  /* ---------- status juz: 20 soal terakhir, minimal 5 ---------- */
+  function juzStatus(rows) {   // rows: terbaru dulu
+    const r = rows.slice(0, 20);
+    if (r.length < 5) return { label: `Belum cukup data (${r.length}/5)`, cls: 'bg-slate-100 text-slate-600', key: '' };
+    const n = avg(r.map(x => x.skor));
+    const [label, cls, key] = n >= 90 ? ['Kuat', 'bg-teal-100 text-teal-800', 'kuat'] : n >= 70 ? ['Perlu dijaga', 'bg-amber-100 text-amber-800', 'jaga'] : ['Rapuh', 'bg-rose-100 text-rose-700', 'rapuh'];
+    const lama = Date.now() - new Date(r[0].created_at) > 14 * 864e5;
+    return { label: `${label} ${n}${lama ? ', perlu diuji ulang' : ''}`, cls, key, lama };
+  }
+  const juzRows = (rows, juzList) => juzList.map(j => { const s = juzStatus(rows.filter(r => r.juz === j)); return `<div class="flex justify-between gap-2"><b>Juz ${j}</b><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.cls}">${s.label}</span></div>`; }).join('');
+  const weak = rows => { const seen = new Set(); return rows.filter(r => { const k = r.surah + ':' + r.ayat; if (seen.has(k)) return false; seen.add(k); return r.hasil !== 'Lancar'; }); };
+  const weakList = rows => weak(rows).slice(0, 10).map(r => `<p>${esc(surahName(r.surah))} ayat ${r.ayat} (juz ${r.juz}): <b>${r.hasil} ${r.skor}</b></p>`).join('') || '<p>Belum ada.</p>';
+
+  async function fetchAll(table, mineOnly) {
+    let q = sb.from(table).select('*').order('created_at', { ascending: false }).limit(1000);
+    if (mineOnly) q = q.eq('owner', (await sb.auth.getSession()).data.session?.user.id);
+    const { data, error } = await q;
+    if (error) throw error;
+    return data || [];
+  }
+  const failed = e => body(box(`<p>Data gagal dimuat: ${esc(e.message)}</p><p>Pastikan file uji-sambung.sql sudah dijalankan di Supabase.</p>`));
+
+  /* ---------- board santri ---------- */
+  async function home() {
+    if (!currentUser) return;
+    game = null; $('us-title').textContent = 'Uji Sambung Ayat'; body(box('Memuat…'));
+    try {
+      const [ans, rounds, badges] = await Promise.all(['sambung_jawaban', 'sambung_ronde', 'sambung_lencana'].map(t => fetchAll(t, true)));
+      const list = getMutqinAchievedJuz();
+      window.usHistory = ans; window.usBadges = badges.map(b => b.kode);
+      body(box(list.length ? `<p>5 soal dari juz Mutqin Anda. Sambung 3 ayat dengan suara. Tidak menambah rekap setoran.</p>${btn('Mulai ronde', 'usStart()', true)}` : '<p>🔒 Belum ada juz Mutqin. Tuntaskan satu juz hingga Mutqin untuk membuka game ini.</p>')
+        + box(`<h3 class="font-bold">Kekuatan juz</h3>${juzRows(ans, list) || '<p>Belum ada juz.</p>'}`)
+        + box(`<h3 class="font-bold">Lencana</h3>${usBadges.map(k => `<p>${badgeName(k)}</p>`).join('') || '<p>Selesaikan ronde pertama untuk lencana pertama.</p>'}`)
+        + box(`<h3 class="font-bold">Ayat yang perlu diulang</h3>${weakList(ans)}`)
+        + box(`<h3 class="font-bold">Riwayat ronde</h3>${rounds.slice(0, 10).map(r => `<p>${new Date(r.created_at).toLocaleDateString('id-ID')}: skor <b>${r.skor}</b>, streak ${r.streak}</p>`).join('') || '<p>Belum ada.</p>'}`));
+    } catch (e) { failed(e); }
+  }
+
+  /* ---------- board admin ---------- */
+  window.usAdmin = async () => {
+    $('us-page').classList.remove('hidden'); $('us-title').textContent = 'Board Uji Sambung'; body(box('Memuat…'));
+    try {
+      const rows = await fetchAll('sambung_jawaban'), by = {};
+      rows.forEach(r => (by[r.owner] = by[r.owner] || []).push(r));
+      const people = Object.values(by).map(a => {
+        const juz = [...new Set(a.map(r => r.juz))].sort((x, y) => x - y), st = juz.map(j => juzStatus(a.filter(r => r.juz === j)));
+        return { a, juz, urgent: st.filter(s => s.key === 'rapuh').length * 100 + st.filter(s => s.lama).length };
+      }).sort((x, y) => y.urgent - x.urgent);
+      body(people.map(p => box(`<details><summary class="font-bold">${esc(p.a[0].nama)} (${p.a.length} soal, terakhir ${new Date(p.a[0].created_at).toLocaleDateString('id-ID')})</summary><div class="pt-2 space-y-1">${juzRows(p.a, p.juz)}<h4 class="font-bold pt-2">Bahan talaqqi</h4>${weakList(p.a)}</div></details>`)).join('') || box('Belum ada santri yang bermain.'));
+    } catch (e) { failed(e); }
+  };
+
+  /* ---------- soal ---------- */
+  async function pick(juz) {
+    const range = getJuzRange(juz);
+    const old = weak(window.usHistory.filter(r => r.juz === juz));
+    for (let t = 0; t < 12; t++) {
+      const again = t === 0 && old.length && Math.random() < 0.4 ? old[Math.floor(Math.random() * old.length)] : null;
+      const p = again?.halaman || range.start + Math.floor(Math.random() * (range.end - range.start + 1));
+      const pages = [p - 1, p, p + 1, p + 2].filter(n => n >= 1 && n <= 604);
+      await simLoadPages(pages);
+      const starts = again ? [SIM.index.get(again.surah + ':' + again.ayat)] : [...SIM.index.values()].filter(e => e.page === p).sort(() => Math.random() - 0.5);
+      for (const e of starts) {
+        if (!e || game?.used.has(e.key)) continue;
+        const next = [1, 2, 3].map(i => SIM.index.get(e.s + ':' + (e.a + i))).filter(x => x && x.page <= range.end);
+        if (next.length === 3 || (t > 6 && next.length)) return { juz, e: simData(e), next: next.map(simData) };
+      }
+    }
+    return null;
+  }
+  window.usStart = async () => {
+    if (micOn) toggleMic();
+    const juz = getMutqinAchievedJuz().sort(() => Math.random() - 0.5);
+    game = { juz, no: 0, scores: [], streak: 0, best: 0, clean: 0, used: new Set(), id: crypto.randomUUID(), t0: Date.now() };
+    nextQuestion();
+  };
+  async function nextQuestion() {
+    body(box('Menyiapkan soal…'));
+    const g = game, q = await pick(g.juz[g.no % g.juz.length]);
+    if (g !== game) return;
+    if (!q) return body(box(`<p>Soal gagal disiapkan. Periksa koneksi.</p>${btn('Coba lagi', 'usRetry()', true)}`));
+    g.q = q; g.used.add(q.e.key); g.help = 0; g.said = []; g.pause = 0; g.last = 0; g.words = q.next.flatMap(x => x._words);
+    draw();
+  }
+  function draw() {
+    const g = game;
+    body(box(`<p class="font-bold">Soal ${g.no + 1} dari 5, streak ${g.streak}</p><p dir="rtl" class="font-arabic text-2xl leading-loose text-right">${esc(g.q.e._words.join(' '))}</p><p>Sambung ${g.q.next.length} ayat setelahnya.</p><div id="us-hint" class="font-bold text-amber-700"></div><p id="us-heard" dir="rtl" class="min-h-[2rem] text-slate-500 text-right"></p>`)
+      + btn('🎙️ Mulai bicara', 'usMic()', true, 'us-mic') + btn('Selesai, nilai jawaban', 'usGrade()', true, 'us-done')
+      + `<div class="grid grid-cols-2 gap-2">${btn('Bantuan', 'usHelp()')}${btn('Tidak hafal', 'usGrade(true)')}${btn('Ulangi (mic bermasalah)', 'usRetry()')}${btn('Keluar ronde', 'usHome()')}</div>`);
+    $('us-done').disabled = true;
+  }
+  window.usHelp = () => {
+    game.help = Math.min(2, game.help + 1);
+    $('us-hint').textContent = `Kata pertama: ${game.words[0]}` + (game.help > 1 ? `, surah ${surahName(game.q.e.s)}` : '');
+  };
+  window.usRetry = () => { stopMic(); nextQuestion(); };
+
+  /* ---------- mikrofon (terpisah dari setoran) ---------- */
+  function stopMic() { listening = false; try { rec?.abort(); } catch (_) {} rec = null; }
+  window.usMic = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return showToast('Browser tidak mendukung mic. Pakai Chrome.', true);
+    if (listening) { listening = false; rec?.stop(); $('us-mic').textContent = '🎙️ Lanjut bicara'; return; }
+    listening = true; $('us-mic').textContent = '⏸️ Jeda'; game.last = 0;
+    const g = game, q = g.q;
+    const start = () => {
+      const base = g.said.length;
+      rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
+      rec.onresult = ev => {
+        if (g !== game || q !== g.q) return;
+        const now = Date.now(); if (g.last) g.pause = Math.max(g.pause, Math.round((now - g.last) / 1000)); g.last = now;
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const alts = Array.from(ev.results[i]).map(a => a.transcript);
+          const before = g.said.filter((_, k) => k !== base + i).join(' ');
+          g.said[base + i] = alts.reduce((best, a) => match(g.words, before + ' ' + a) > match(g.words, before + ' ' + best) ? a : best, alts[0]);
+        }
+        $('us-heard').textContent = g.said.join(' '); $('us-done').disabled = false;
+      };
+      rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(ev.error)) { listening = false; $('us-mic').textContent = '🎙️ Coba lagi'; showToast('Mic bermasalah: ' + ev.error, true); } };
+      rec.onend = () => { if (listening && g === game && q === g.q) setTimeout(() => { if (listening && q === g.q) start(); }, 100); };
+      try { rec.start(); } catch (_) {}
+    };
+    start();
+  };
+
+  /* ---------- penilaian: urutan kata terpanjang yang cocok ---------- */
+  const fold = w => Array.from(normalizeArabic(w)).map(c => FOLD_MAP[c] || c).join('').replace(/ا/g, '');
+  function near(a, b) {   // toleransi 1 huruf untuk kata ≥3 huruf
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 3 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0; while (a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
+  }
+  function match(words, speech) {
+    const exp = words.map(fold), said = speech.split(/\s+/).map(fold).filter(Boolean);
+    let prev = new Array(said.length + 1).fill(0);
+    exp.forEach((w, i) => {
+      const cur = [0], muq = matchMuqathaah(speech, words[i]);
+      for (let j = 1; j <= said.length; j++) cur[j] = Math.max(prev[j], cur[j - 1], near(w, said[j - 1]) ? prev[j - 1] + 1 : 0);
+      if (muq) for (let j = 0; j <= said.length; j++) cur[j] = Math.max(cur[j], prev[j] + 1);
+      prev = cur;
+    });
+    return prev[said.length];
+  }
+
+  window.usGrade = async giveUp => {
+    const g = game; if (!g?.q || g.graded === g.q) return; g.graded = g.q; stopMic();
+    const skor = giveUp ? 0 : Math.round(100 * match(g.words, g.said.join(' ')) / g.words.length);
+    const hasil = skor >= 90 && !g.help ? 'Lancar' : skor >= 70 ? 'Tersendat' : 'Lupa';
+    g.scores.push(skor); g.streak = hasil === 'Lancar' ? g.streak + 1 : 0; g.best = Math.max(g.best, g.streak); if (hasil === 'Lancar') g.clean++;
+    const row = { nama: currentUser.full_name, ronde_id: g.id, juz: g.q.juz, surah: g.q.e.s, ayat: g.q.e.a, halaman: g.q.e.page, skor, hasil, bantuan: g.help, jeda_detik: g.pause };
+    window.usHistory.unshift({ ...row, created_at: new Date().toISOString() });
+    body(box(`<h3 class="font-extrabold text-base">${hasil}, ${skor}</h3><p>${esc(surahName(row.surah))} ayat ${row.ayat}, juz ${row.juz}, halaman ${row.halaman}</p><p dir="rtl" class="font-arabic text-2xl leading-loose text-right">${g.q.next.map(x => esc(x._words.join(' ')) + ` ﴿${x.a}﴾`).join(' ')}</p>`)
+      + btn(g.no < 4 ? 'Soal berikutnya' : 'Lihat hasil ronde', 'usNext()', true));
+    const { error } = await sb.from('sambung_jawaban').insert([row]);
+    if (error) showToast('Jawaban gagal disimpan: ' + error.message, true);
+  };
+  window.usNext = async () => {
+    const g = game; if (++g.no < 5) return nextQuestion();
+    game = null;
+    const skor = avg(g.scores);
+    body(box(`<h3 class="font-extrabold text-base">Skor ronde ${skor}</h3><p>${g.clean} dari 5 lancar, streak terbaik ${g.best}.</p>`) + btn('Kembali ke board', 'usHome()', true));
+    const { error } = await sb.from('sambung_ronde').insert([{ id: g.id, nama: currentUser.full_name, skor, jumlah_soal: 5, streak: g.best, durasi_detik: Math.round((Date.now() - g.t0) / 1000) }]);
+    if (error) return showToast('Ronde gagal disimpan: ' + error.message, true);
+    const got = ['ronde1']; if (g.clean === 5) got.push('mandiri');
+    g.juz.forEach(j => {
+      const rows = window.usHistory.filter(r => r.juz === j);
+      if (juzStatus(rows).key !== 'kuat') return;
+      got.push('kuat-' + j);
+      if (rows.some((_, i) => juzStatus(rows.slice(i)).key === 'rapuh')) got.push('pulih');
+    });
+    const baru = [...new Set(got)].filter(k => !window.usBadges.includes(k));
+    if (baru.length && !(await sb.from('sambung_lencana').insert(baru.map(kode => ({ kode })))).error) showToast('Lencana baru: ' + baru.map(badgeName).join(', '));
+  };
+
+  window.usHome = () => { stopMic(); home(); };
+  window.usOpen = () => { closeMenu(); if (micOn) toggleMic(); $('us-page').classList.remove('hidden'); home(); };
+  window.usClose = () => { stopMic(); game = null; $('us-page').classList.add('hidden'); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && listening) usMic(); });
+})();
 </script>
 </body>
 </html>
