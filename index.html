@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Tahfizh Tracker Mudawamah + Muraja'ah QPC1</title>
   <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0d9488">
   <meta name="theme-color" content="#1e6e63">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -897,6 +899,7 @@
             <button onclick="switchTab('tab-murajaah', this); closeMenu()" class="nav-btn text-teal-600 font-bold flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Muraja'ah</span><span class="block text-[10px] text-slate-400 font-normal">Setoran &amp; muraja'ah hafalan</span></span><span class="text-slate-300">›</span></button>
             <button onclick="switchTab('tab-mutqin', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Mutqin</span><span class="block text-[10px] text-slate-400 font-normal">Milestone juz mutqin</span></span><span class="text-slate-300">›</span></button>
             <button type="button" onclick="usOpen()" class="text-slate-600 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm rounded-2xl px-3.5 py-3"><span class="text-lg">🎯</span><span class="flex-1"><span class="block font-bold">Uji Sambung Ayat</span><span class="block text-[10px] text-slate-400">Cek kekuatan juz Mutqin</span></span></button>
+            <button type="button" onclick="pwaOpen()" class="text-slate-600 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm rounded-2xl px-3.5 py-3"><span class="text-lg">📲</span><span class="font-bold">Pasang Aplikasi</span></button>
             <button onclick="switchTab('tab-stats', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Rekap</span><span class="block text-[10px] text-slate-400 font-normal">Statistik &amp; riwayat setoran</span></span><span class="text-slate-300">›</span></button>
             <button onclick="switchTab('tab-waktu', this); closeMenu()" class="nav-btn text-slate-400 font-medium flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Manajemen Waktu</span><span class="block text-[10px] text-slate-400 font-normal">Komitmen &amp; rekomendasi jadwal</span></span><span class="text-slate-300">›</span></button>
             <button id="nav-btn-admin" onclick="switchTab('tab-admin', this); closeMenu()" class="nav-btn text-slate-400 font-medium hidden flex items-center gap-3 w-full text-left bg-white border border-slate-100 shadow-sm !rounded-2xl !px-3.5 !py-3"><svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg><span class="flex-1"><span class="block text-[13px] font-extrabold text-slate-800">Admin</span><span class="block text-[10px] text-slate-400 font-normal">Pengaturan &amp; data santri</span></span><span class="text-slate-300">›</span></button>
@@ -4778,5 +4781,38 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   };
 })();
 });</script>
+<script>
+(() => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua), inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|; wv\)/i.test(ua);
+  let prompt = null;
+  const box = document.createElement('div');
+  box.className = 'hidden fixed left-1/2 -translate-x-1/2 bottom-3 w-[92%] max-w-[400px] z-[70] bg-white text-slate-700 border border-teal-200 rounded-2xl shadow-xl p-3 text-xs space-y-2';
+  box.innerHTML = '<div class="flex items-center gap-3"><img src="icon-192.png" alt="" class="w-10 h-10"><div><b>Pasang QDM di layar utama</b><p id="pwa-info"></p></div></div><div class="flex gap-2"><button type="button" id="pwa-yes" class="flex-1 py-2 rounded-xl bg-teal-600 text-white font-bold">Pasang</button><button type="button" id="pwa-no" class="px-4 rounded-xl bg-slate-100 font-bold">Nanti</button></div>';
+  document.body.appendChild(box);
+  const $ = id => document.getElementById(id);
+  function show() {
+    $('pwa-info').textContent = prompt ? 'Buka lebih cepat, seperti aplikasi.'
+      : inApp ? 'Buka dulu di Chrome atau Safari, lalu pasang.'
+      : ios ? 'Di Safari: tekan Bagikan, lalu "Tambah ke Layar Utama".'
+      : 'Buka menu browser (⋮), lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".';
+    $('pwa-yes').classList.toggle('hidden', !prompt);
+    box.classList.remove('hidden');
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; if (!box.classList.contains('hidden')) show(); });
+  addEventListener('appinstalled', () => { prompt = null; box.classList.add('hidden'); });
+  $('pwa-yes').onclick = async () => { box.classList.add('hidden'); const p = prompt; prompt = null; p.prompt(); await p.userChoice; };
+  $('pwa-no').onclick = () => { box.classList.add('hidden'); try { localStorage.setItem('qdm-nanti', Date.now()); } catch (_) {} };
+  window.pwaOpen = () => { closeMenu(); if (standalone) return showToast('Aplikasi sudah terpasang.'); show(); };
+  // tawarkan sekali setelah login; jeda 7 hari bila memilih Nanti
+  const timer = setInterval(() => {
+    if (!currentUser) return;
+    clearInterval(timer);
+    let last = 0; try { last = +localStorage.getItem('qdm-nanti') || 0; } catch (_) {}
+    if (!standalone && Date.now() - last > 7 * 864e5) setTimeout(show, 2000);
+  }, 1000);
+})();
+</script>
 </body>
 </html>
