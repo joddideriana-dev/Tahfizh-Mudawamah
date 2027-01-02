@@ -1411,11 +1411,7 @@
         userLogs = [];
         return;
       }
-      const { data, error } = await sb
-        .from('tahfizh_logs')
-        .select('*')
-        .eq('user_id', uid)
-        .order('created_at', { ascending: false });
+      const { data, error } = await ambilSemua(() => sb.from('tahfizh_logs').select('*').eq('user_id', uid).order('created_at', { ascending: false }).order('id'));
       if (error) {
         console.error('fetchUserLogs error:', error);
         userLogs = [];
@@ -1619,8 +1615,19 @@
     }
     function setAdminTrafficMetric(v) { adminTrafficMetric = v; renderAdminTrafficChartByName(allUsersData, allGlobalLogs); }
 
+    // ambil bertahap per 1.000 baris (batas bawaan Supabase)
+    async function ambilSemua(buatQuery) {
+      const semua = [], ukuran = 1000;
+      for (let awal = 0; ; awal += ukuran) {
+        const { data, error } = await buatQuery().range(awal, awal + ukuran - 1);
+        if (error) return { data: null, error };
+        semua.push(...data);
+        if (data.length < ukuran) return { data: semua, error: null };
+      }
+    }
+
     async function loadAdminData() {
-      const [{ data: users }, { data: logs }, { data: phones }] = await Promise.all([sb.from('profiles').select('*'), sb.from('tahfizh_logs').select('*'), sb.from('allowed_phones').select('*').order('created_at', { ascending: false })]);
+      const [{ data: users }, { data: logs }, { data: phones }] = await Promise.all([sb.from('profiles').select('*'), ambilSemua(() => sb.from('tahfizh_logs').select('*').order('created_at').order('id')), sb.from('allowed_phones').select('*').order('created_at', { ascending: false })]);
       allUsersData = users || []; allGlobalLogs = (logs || []).filter(l => l.pillar !== 'Tilawah');
       await loadVisitStats();
       document.getElementById('admin-total-users').textContent = `${(phones || []).filter(p => p.is_active).length || allUsersData.filter(u => u.is_active).length} Santri`;
@@ -4422,11 +4429,14 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   const weakList = rows => weak(rows).slice(0, 10).map(r => `<p>${esc(surahName(r.surah))} ayat ${r.ayat} (juz ${r.juz}): <b>${r.hasil} ${r.skor}</b></p>`).join('') || '<p>Belum ada.</p>';
 
   async function fetchAll(table, mineOnly) {
-    let q = sb.from(table).select('*').order('created_at', { ascending: false }).limit(1000);
-    if (mineOnly) q = q.eq('owner', (await sb.auth.getSession()).data.session?.user.id);
-    const { data, error } = await q;
+    const uid = mineOnly ? (await sb.auth.getSession()).data.session?.user.id : null;
+    const { data, error } = await ambilSemua(() => {
+      let q = sb.from(table).select('*').order('created_at', { ascending: false }).order(table === 'sambung_lencana' ? 'kode' : 'id');
+      if (table === 'sambung_lencana') q = q.order('owner');
+      return mineOnly ? q.eq('owner', uid) : q;
+    });
     if (error) throw error;
-    return data || [];
+    return data;
   }
   const failed = e => body(box(`<p>Data gagal dimuat: ${esc(e.message)}</p><p>Pastikan file uji-sambung.sql sudah dijalankan di Supabase.</p>`));
 
