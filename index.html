@@ -2388,12 +2388,12 @@
         /* Kata tertahan: lompat ke depan bila kata berikutnya jelas nyambung.
            Saat masih bicara: maks. 2 kata & butuh 2 kata cocok. Hasil final: maks. 5 kata (2 cocok) atau 10 kata (3 cocok). */
         const wordAfter = i => { let n = i + 1; while (n < flatWords.length && isNonWordToken(flatWords[n].word)) n++; return n < flatWords.length ? n : -1; };
-        const maxStep = isInterim ? 2 : 10; let foundAt = -1;
+        const maxStep = 10; let foundAt = -1;
         for (let step = 1; step <= maxStep && (cursorIdx + step) < flatWords.length; step++) {
           const candIdx = cursorIdx + step; if (isNonWordToken(flatWords[candIdx].word) || !wordsRoughMatch(tok, flatWords[candIdx].word)) continue;
           if (step === 1 && !isInterim) { foundAt = candIdx; break; }
           const n2 = wordAfter(candIdx); if (!nextTok || n2 < 0 || !wordsRoughMatch(nextTok, flatWords[n2].word)) continue;
-          if (step > 5) { const n3 = wordAfter(n2); if (!thirdTok || n3 < 0 || !wordsRoughMatch(thirdTok, flatWords[n3].word)) continue; }
+          if (step > (isInterim ? 2 : 5)) { const n3 = wordAfter(n2); if (!thirdTok || n3 < 0 || !wordsRoughMatch(thirdTok, flatWords[n3].word)) continue; }
           if (isBehindReread([tok, nextTok])) continue;   // sedang mengulang ayat sebelumnya
           foundAt = candIdx; break;
         }
