@@ -3643,7 +3643,7 @@ html[data-theme="dark"] #tab-murajaah:not(.hidden){background:#0f1a17}
 #tab-murajaah #mushaf-lines{height:100%;display:flex;flex-direction:column;justify-content:space-around;overflow:hidden;padding:0}
 #tab-murajaah #mushaf-lines>*{flex-shrink:0;margin:0}
 #tab-murajaah #mushaf-lines.few{justify-content:center;gap:10px}
-#tab-murajaah #mushaf-lines .mushaf-line{line-height:1.55;padding:0}
+#tab-murajaah #mushaf-lines .mushaf-line{line-height:1.55;padding:0;transform:scaleY(var(--mushaf-sy,1))}
 #tab-murajaah #mj-bottombar{position:relative;left:auto;right:auto;bottom:auto;transform:none;width:100%;flex:none}
 #tab-murajaah #voice-monitor{display:none}
 #tab-murajaah.mj-hide #mj-topbar,#tab-murajaah.mj-hide #mj-bottombar{visibility:hidden}
@@ -3697,9 +3697,16 @@ html[data-theme="dark"] #mj-sheet{background:#14241f}
   // huruf juga harus muat secara tinggi (15 baris tanpa scroll)
   const fitWidth = window.fitMushafLines;
   window.fitMushafLines = function () {
+    lines.style.setProperty('--mushaf-sy', '1');
     fitWidth(); lines.classList.toggle('few', lines.children.length < 12);
     let fs = parseFloat(lines.style.getPropertyValue('--mushaf-fs')) || 20;
     while (lines.clientHeight && lines.scrollHeight > lines.clientHeight + 1 && fs > 10) { fs *= 0.97; lines.style.setProperty('--mushaf-fs', fs.toFixed(2) + 'px'); }
+    // tinggikan huruf mengisi ruang kosong antarbaris; lebar dan jumlah baris tetap
+    const row = lines.querySelector('.mushaf-line');
+    if (row?.offsetHeight && !lines.classList.contains('few')) {
+      const sy = Math.min(1.35, Math.max(1, lines.clientHeight / lines.children.length / row.offsetHeight));
+      lines.style.setProperty('--mushaf-sy', sy.toFixed(2));
+    }
   };
   new ResizeObserver(() => window.fitMushafLines()).observe(lines);
 })();
